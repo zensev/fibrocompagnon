@@ -887,7 +887,7 @@ const ACT={
   pfsave(){pfRead();const first=!S.profile,oldV=S.profile?.ville,oldC=S.profile?.cp;PF.d.traitements=(PF.d.traitements||[]).filter(t=>t.nom);S.profile=PF.d;if((S.profile.ville||S.profile.cp)&&(S.profile.ville!==oldV||S.profile.cp!==oldC)&&S.profile.ville!=='Ma position'){S.profile.lat=null;geocode(S.profile.ville,S.profile.cp).then(g=>{Object.assign(S.profile,{lat:g.lat,lon:g.lon,ville:g.ville});saveProfile();WX.at=0;wxFetch(true)}).catch(err=>{if(err?.code==='choose')WXCHOICES=err.list})}else if(!S.profile.ville&&!S.profile.cp){S.profile.lat=null}saveProfile();PF=null;location.hash=first?'#accueil':'#accueil';if(!first||location.hash==='#accueil')route()},
   mic(b){if(!DICT)return;if(DICT_ON){DICT.stop().catch(()=>{});return}DICT_T=$('#'+b.dataset.t);DICT.start().catch(e=>{if(e?.code==='not_granted'){DICT=null;document.body.classList.remove('has-mic')}})}
 };
-function setPlace(g){Object.assign(S.profile,g);WXCHOICES=null;saveProfile();WX.at=0;wxFetch(true);render()}
+function setPlace(g){Object.assign(S.profile,g);WXCHOICES=null;saveProfile();WX={daily:{}};wxSave();wxFetch(true);render()}
 Object.assign(ACT,{
   wxpick(b){setPlace(WXCHOICES[+b.dataset.i])},
   async wxgeo(){const m=$('#wxmsg');if(!navigator.geolocation){m.textContent='La localisation n\'est pas disponible : indiquez votre ville.';return}m.textContent='Recherche de votre position…';navigator.geolocation.getCurrentPosition(pos=>{S.profile.lat=Math.round(pos.coords.latitude*100)/100;S.profile.lon=Math.round(pos.coords.longitude*100)/100;S.profile.ville='Ma position';saveProfile();WX.at=0;wxFetch(true);render()},()=>{m.textContent='Position refusée : indiquez plutôt votre ville.'},{timeout:15000,maximumAge:3600e3})},
