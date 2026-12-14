@@ -571,11 +571,24 @@ function wxRiskText(k){
   return t.length?`Temps ${t.join(', ').replace(/, ([^,]*)$/,' et $1')}`:null;
 }
 const WXTIP='Gardez le corps au chaud (couches, bouillotte, bain ou douche chaude), bougez un peu à l\'intérieur et fractionnez vos activités.';
-async function geocode(name){
+const nrm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[-']/g,' ').replace(/\s+/g,' ').trim();
+let WXCHOICES=null;
+async function geocode(name,cp){
+  cp=String(cp||'').trim();
+  if(/^\d{5}$/.test(cp)){
+    const r=await fetch('https://geo.api.gouv.fr/communes?fields=nom,centre&format=json&codePostal='+cp);
+    const list=(await r.json()).filter(c=>c.centre?.coordinates);
+    if(!list.length)throw {code:'none'};
+    const pick=list.find(c=>nrm(c.nom)===nrm(name))||(list.length===1?list[0]:null);
+    const mk=c=>({lat:Math.round(c.centre.coordinates[1]*100)/100,lon:Math.round(c.centre.coordinates[0]*100)/100,ville:c.nom,cp});
+    if(pick)return mk(pick);
+    throw {code:'choose',list:list.map(mk)};
+  }
   const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&format=json&name='+encodeURIComponent(name));
-  const j=await r.json();const g=j.results?.[0];if(!g)throw new Error('none');
-  return {lat:Math.round(g.latitude*100)/100,lon:Math.round(g.longitude*100)/100,ville:g.name+(g.admin1?', '+g.admin1:'')};
+  const j=await r.json();const g=j.results?.[0];if(!g)throw {code:'none'};
+  return {lat:Math.round(g.latitude*100)/100,lon:Math.round(g.longitude*100)/100,ville:g.name+(g.admin1?', '+g.admin1:''),cp:''};
 }
+const placeName=p=>(p.ville||'')+(p.cp&&!String(p.ville).includes(p.cp)?' ('+p.cp+')':'');
 function wxPersonal(){
   const E=Object.entries(S.days).map(([k,d])=>({k,...d})).filter(d=>d.pain!=null&&wxFlags(d.k));
   const g=grp(E,d=>{const f=wxFlags(d.k);return f.humid||f.rain||f.cold});
@@ -583,13 +596,13 @@ function wxPersonal(){
 }
 V.meteo=()=>{
   const p=S.profile||{},k=today(),w=WX.daily?.[k],c=WX.cur;
-  const setup=`<div class="card"><h3>${p.lat!=null?'Changer de ville':'Où habitez-vous ?'}</h3><p class="small mute">La météo du jour s'enregistre avec chaque bilan pour voir, avec le temps, si l'humidité, la pluie ou le froid jouent sur vos douleurs.</p><form id="wxf" class="row" style="flex-wrap:nowrap"><input id="wxcity" placeholder="Ville, par exemple Lyon" value="${esc(p.lat!=null?'':p.ville||'')}" aria-label="Ville"><button class="btn plum">OK</button></form><button class="btn sm" data-act="wxgeo" style="margin-top:10px">Utiliser ma position</button><p class="small mute" id="wxmsg" style="margin:8px 0 0"></p></div>`;
+  const setup=`<div class="card"><h3>${p.lat!=null?'Changer de commune':'Où habitez-vous ?'}</h3><p class="small mute">La météo du jour s'enregistre avec chaque bilan pour voir, avec le temps, si l'humidité, la pluie ou le froid jouent sur vos douleurs.</p><form id="wxf"><div class="f2"><label class="f"><span>Ville</span><input id="wxcity" placeholder="Par exemple Villac" value="${esc(p.ville&&p.ville!=='Ma position'?p.ville:'')}"></label><label class="f"><span>Code postal</span><input id="wxcp" inputmode="numeric" maxlength="5" placeholder="24120" value="${esc(p.cp||'')}"></label></div><button class="btn plum wide">Enregistrer ma commune</button></form>${WXCHOICES?`<p class="small" style="margin:10px 0 6px">Plusieurs communes ont ce code postal, laquelle est la vôtre ?</p><div class="row">${WXCHOICES.map((c,i)=>`<button class="chip" data-act="wxpick" data-i="${i}">${esc(c.ville)}</button>`).join('')}</div>`:''}<button class="btn sm" data-act="wxgeo" style="margin-top:10px">Utiliser ma position</button><p class="small mute" id="wxmsg" style="margin:8px 0 0"></p></div>`;
   if(WXERR==='claude')return `<div class="card"><p>La météo fonctionne dans la version en ligne de FibroCompagnon (le site GitHub), pas dans cet aperçu.</p></div>`;
   if(p.lat==null)return setup;
   if(!w){wxFetch();return `<p class="mute">${WXERR?'Impossible de récupérer la météo pour le moment.':'Chargement de la météo…'}</p>${setup}`}
   const [lab,ico]=wxInfo(c?.weather_code??w.code),risk=wxRiskText(k),pg=wxPersonal();
   const days=Array.from({length:7},(_,i)=>addDays(k,i)).filter(x=>WX.daily[x]);
-  return `<section class="hello" style="background:#2c56a8"><div class="q"><span class="ico" style="background:rgba(255,255,255,.18)">${ic(ico,30,'#fff')}</span><span>${esc(p.ville||'')}<br><span style="font-size:32px">${Math.round(c?.temperature_2m??w.tm)}°</span> · ${lab}</span></div>
+  return `<section class="hello" style="background:#2c56a8"><div class="q"><span class="ico" style="background:rgba(255,255,255,.18)">${ic(ico,30,'#fff')}</span><span>${esc(placeName(p))}<br><span style="font-size:32px">${Math.round(c?.temperature_2m??w.tm)}°</span> · ${lab}</span></div>
   <p style="margin:0;color:#dfe8fb">Humidité ${Math.round(c?.relative_humidity_2m??w.rh)} % · min ${Math.round(w.tmin)}° / max ${Math.round(w.tmax)}° · pluie ${r1(w.pr)} mm</p>
   ${risk?`<p style="margin:0;background:rgba(255,255,255,.14);border-radius:16px;padding:12px"><b>${risk}.</b> Ce type de temps est souvent associé à plus de douleurs. ${WXTIP}</p>`:'<p style="margin:0">Pas de signal météo défavorable aujourd\'hui.</p>'}</section>
   <h2 class="sec">Les 7 prochains jours</h2>
@@ -820,7 +833,7 @@ V.profil=()=>{
   const chips=(f,o)=>`<div class="row">${o.map(v=>`<button type="button" class="chip ${(d[f]||[]).includes(v)?'on':''}" data-act="tog" data-f="${f}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
   const imc=d.poids&&d.taille?r1(d.poids/((d.taille/100)**2)):null;
   let body='';
-  if(s===0)body=`<div class="f2">${inp('prenom','Prénom')}${inp('age','Âge','number','min="12" max="110"')}${sel('sexe','Sexe',['Femme','Homme','Autre'])}${inp('poids','Poids (kg)','number','min="25" max="250" step="0.1"')}${inp('taille','Taille (cm)','number','min="100" max="230"')}${inp('ville','Ville (pour la météo)')}</div>${imc?`<p class="small mute">IMC : ${imc}</p>`:''}`;
+  if(s===0)body=`<div class="f2">${inp('prenom','Prénom')}${inp('age','Âge','number','min="12" max="110"')}${sel('sexe','Sexe',['Femme','Homme','Autre'])}${inp('poids','Poids (kg)','number','min="25" max="250" step="0.1"')}${inp('taille','Taille (cm)','number','min="100" max="230"')}${inp('ville','Ville (pour la météo)')}${inp('cp','Code postal','text','inputmode="numeric" maxlength="5"')}</div>${imc?`<p class="small mute">IMC : ${imc}</p>`:''}`;
   if(s===1)body=`<div class="f2">${inp('heures','Heures d\'activité par jour (travail, tâches, déplacements)','number','min="0" max="20" step="0.5"')}${sel('activite','Situation',['Travail assis','Travail debout ou physique','Temps partiel thérapeutique','En arrêt de travail','Au foyer','Étudiant(e)','Retraité(e)'])}${inp('sommeil','Heures de sommeil habituelles','number','min="2" max="14" step="0.5"')}${sel('sport','Activité physique actuelle',['Aucune','Occasionnelle','1 à 2 fois par semaine','3 fois ou plus par semaine'])}</div>`;
   if(s===2)body=`<p>Quels symptômes vivez-vous régulièrement ?</p>${chips('symptomes',SYMPT)}<div class="f2" style="margin-top:14px">${inp('depuis','Depuis quelle année ?','number','min="1950" max="2030"')}${sel('diag','Diagnostic de fibromyalgie',['Posé par un médecin','En cours d\'exploration','Pas encore'])}</div>`;
   if(s===3)body=`<label class="f"><span>Antécédents médicaux, autres maladies, opérations</span><textarea name="histo">${esc(d.histo||'')}</textarea></label>
@@ -871,10 +884,12 @@ const ACT={
   deltr(b){pfRead();PF.d.traitements.splice(+b.dataset.i,1);render()},
   pfn(){pfRead();if(PF.step===0&&!PF.d.prenom){$('#pf [name=prenom]').focus();return}PF.step++;render();scrollTo(0,0)},
   pfb(){pfRead();PF.step--;render()},
-  pfsave(){pfRead();const first=!S.profile,oldV=S.profile?.ville;PF.d.traitements=(PF.d.traitements||[]).filter(t=>t.nom);S.profile=PF.d;if(S.profile.ville&&S.profile.ville!==oldV&&S.profile.ville!=='Ma position'){S.profile.lat=null;geocode(S.profile.ville).then(g=>{Object.assign(S.profile,{lat:g.lat,lon:g.lon});saveProfile();wxFetch(true)}).catch(()=>{})}else if(!S.profile.ville){S.profile.lat=null}saveProfile();PF=null;location.hash=first?'#accueil':'#accueil';if(!first||location.hash==='#accueil')route()},
+  pfsave(){pfRead();const first=!S.profile,oldV=S.profile?.ville,oldC=S.profile?.cp;PF.d.traitements=(PF.d.traitements||[]).filter(t=>t.nom);S.profile=PF.d;if((S.profile.ville||S.profile.cp)&&(S.profile.ville!==oldV||S.profile.cp!==oldC)&&S.profile.ville!=='Ma position'){S.profile.lat=null;geocode(S.profile.ville,S.profile.cp).then(g=>{Object.assign(S.profile,{lat:g.lat,lon:g.lon,ville:g.ville});saveProfile();WX.at=0;wxFetch(true)}).catch(err=>{if(err?.code==='choose')WXCHOICES=err.list})}else if(!S.profile.ville&&!S.profile.cp){S.profile.lat=null}saveProfile();PF=null;location.hash=first?'#accueil':'#accueil';if(!first||location.hash==='#accueil')route()},
   mic(b){if(!DICT)return;if(DICT_ON){DICT.stop().catch(()=>{});return}DICT_T=$('#'+b.dataset.t);DICT.start().catch(e=>{if(e?.code==='not_granted'){DICT=null;document.body.classList.remove('has-mic')}})}
 };
+function setPlace(g){Object.assign(S.profile,g);WXCHOICES=null;saveProfile();WX.at=0;wxFetch(true);render()}
 Object.assign(ACT,{
+  wxpick(b){setPlace(WXCHOICES[+b.dataset.i])},
   async wxgeo(){const m=$('#wxmsg');if(!navigator.geolocation){m.textContent='La localisation n\'est pas disponible : indiquez votre ville.';return}m.textContent='Recherche de votre position…';navigator.geolocation.getCurrentPosition(pos=>{S.profile.lat=Math.round(pos.coords.latitude*100)/100;S.profile.lon=Math.round(pos.coords.longitude*100)/100;S.profile.ville='Ma position';saveProfile();WX.at=0;wxFetch(true);render()},()=>{m.textContent='Position refusée : indiquez plutôt votre ville.'},{timeout:15000,maximumAge:3600e3})},
   rvday(b){const r={...RV()},j=+b.dataset.j;r.jours=r.jours.includes(j)?r.jours.filter(x=>x!==j):[...r.jours,j];saveRv(r);render()},
   rvtest(b){if(CHIME){stopChime();b.innerHTML=PLAY+'Écouter la mélodie';return}chime(.35,3);b.textContent='Arrêter';setTimeout(()=>{stopChime();if(b.isConnected)b.innerHTML=PLAY+'Écouter la mélodie'},9000)},
@@ -935,7 +950,7 @@ main.addEventListener('input',e=>{
 main.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='cin'){const i=$('#cint'),t=i.value.trim();i.value='';submitText(t)}
-  if(e.target.id==='wxf'){const v=$('#wxcity').value.trim(),m=$('#wxmsg');if(!v)return;m.textContent='Recherche…';geocode(v).then(g=>{Object.assign(S.profile,g);saveProfile();WX.at=0;wxFetch(true);render()}).catch(()=>{m.textContent=IN_CLAUDE?'La météo fonctionne dans la version en ligne de FibroCompagnon.':'Ville introuvable. Vérifiez l\'orthographe.'})}
+  if(e.target.id==='wxf'){const v=$('#wxcity').value.trim(),cp=$('#wxcp').value.trim(),m=$('#wxmsg');if(!v&&!cp)return;if(cp&&!/^\d{5}$/.test(cp)){m.textContent='Le code postal doit compter 5 chiffres.';return}m.textContent='Recherche…';WXCHOICES=null;geocode(v,cp).then(setPlace).catch(err=>{if(err?.code==='choose'){WXCHOICES=err.list;render();return}m.textContent=IN_CLAUDE?'La météo fonctionne dans la version en ligne de FibroCompagnon.':'Commune introuvable. Vérifiez le nom et le code postal.'})}
   if(e.target.id==='rdvf'){const f=new FormData(e.target),id=Date.now().toString(36);S.rdv[id]={date:f.get('date'),time:f.get('time'),who:f.get('who'),why:f.get('why'),place:f.get('place')};saveRdv(id);render()}
 });
 window.addEventListener('hashchange',route);
