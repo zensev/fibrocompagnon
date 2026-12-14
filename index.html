@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FibroCompagnon</title>
+<meta name="claude:search" content="Application compagnon de suivi pour la fibromyalgie, pensée pour le téléphone : accueil en grandes icônes, bilan quotidien en dialogue avec réponse à voix haute, carte corporelle de la douleur, séances de mobilisation et relaxations lues à voix haute, routines du matin et du soir, repas, agenda et courbes de suivi. Interface violette et corail, barre d'icônes en bas.">
+<meta name="theme-color" content="#4a2a8a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f4fc,#15111d);--card:light-dark(#fff,#211b2c);--ink:light-dark(#231a33,#eee8f6);--mute:light-dark(#6b5f7d,#a99fba);--plum:#4a2a8a;--plum2:light-dark(#4a2a8a,#c6b0f2);--lilac:light-dark(#e6dcf7,#2d2442);--line:light-dark(#ebe4f5,#342b46);--coral:#f26a4b;--coral2:light-dark(#b43a1a,#ff9478);--teal:#14706d;--sil:light-dark(#d2c2ef,#3d3157)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{line-height:1.15;margin:0 0 .4em;font-weight:800}
+h1{font-size:26px}h2{font-size:20px}h3{font-size:17px}
+a{color:var(--plum2)}p{margin:0 0 .7em}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:11px 13px;width:100%}
+textarea{min-height:90px;resize:vertical}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:800;text-decoration:none;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--coral);border-color:var(--coral);color:#fff}.btn.plum{background:var(--plum);border-color:var(--plum);color:#fff}.btn.teal{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.sm{min-height:40px;padding:6px 14px;font-size:15px}.btn.wide{width:100%}
+.chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+.chip.on{background:var(--plum);border-color:var(--plum);color:#fff}
+.card{background:var(--card);border-radius:22px;padding:18px}
+.mute{color:var(--mute)}.small{font-size:14px}.scroll{overflow-x:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.ico{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.mic,.ai-only,.tts-only{display:none!important}
+.has-mic .mic{display:inline-flex!important}.has-ai .ai-only{display:inline-flex!important}.has-tts .tts-only{display:inline-flex!important}
+.ai-block{display:none!important}.has-ai .ai-block{display:block!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{max-width:760px;margin:auto;padding:calc(env(safe-area-inset-top) + 18px) 18px 16px}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.back{width:46px;height:46px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--ink);flex:none}
+.ph h1{margin:0;font-size:24px}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs nav{max-width:760px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:76px;align-items:start;padding-top:10px}
+#tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:700}
+#tabs a.on{color:var(--plum2);font-weight:800}
+#tabs a.fab{margin-top:-32px;color:var(--coral2);font-weight:800}
+#tabs a.fab span{width:62px;height:62px;border-radius:50%;background:var(--coral);display:flex;align-items:center;justify-content:center;border:5px solid var(--bg)}
+body.v-bilan #tabs,body.v-bilan #foot{display:none}
+body.v-bilan #app{padding:0;max-width:760px}
+#foot{max-width:760px;margin:0 auto;padding:8px 18px calc(110px + env(safe-area-inset-bottom));font-size:13px;color:var(--mute)}
+#player{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:11;max-width:736px;margin:auto;background:var(--plum);color:#fff;border-radius:20px;padding:12px 12px 12px 16px;display:none;align-items:center;gap:12px;box-shadow:0 8px 30px rgba(40,20,80,.3)}
+#player.on{display:flex}
+#player p{margin:0;flex:1;font-weight:700;font-size:15px}
+#player button{width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:var(--plum);flex:none;cursor:pointer}
+</style>
+<div id="app"><p class="mute">Chargement…</p></div>
+<div id="foot"><p>FibroCompagnon accompagne votre suivi ; il ne remplace pas votre médecin et ne modifie jamais un traitement. Urgence : <b>15</b> ou <b>112</b>. Détresse ou idées suicidaires : <b>3114</b> (24 h/24, gratuit). Repères : recommandation HAS « Fibromyalgie de l'adulte » (juillet 2025).</p></div>
+<div id="player" role="status"><p id="plt"></p><button data-act="stop" aria-label="Arrêter la lecture"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
+<div id="tabs"><nav id="nav"></nav></div>
+
+<style>
+/* accueil */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.top p{margin:0;font-weight:700;color:var(--mute);font-size:15px}
+.top h1{margin:2px 0 0;font-size:28px}
+.av{width:50px;height:50px;border-radius:50%;background:var(--lilac);color:var(--plum2);font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.hello{background:var(--plum);color:#fff;border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:14px}
+.hello .q{display:flex;gap:14px;align-items:center;font-size:20px;font-weight:800;line-height:1.25}
+.hello .q .ico{width:52px;height:52px;background:var(--coral)}
+.hello .go{flex:1;display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:27px;background:#fff;color:var(--plum);font-weight:800;font-size:17px;text-decoration:none;border:0;cursor:pointer}
+.hello .mk{width:54px;height:54px;border-radius:50%;background:var(--coral);color:#fff;border:0;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.hello .hint{margin:-4px 0 0;font-size:13px;color:#d9cdf2;text-align:center}
+.gauge{display:flex;gap:4px}.gauge i{flex:1;height:12px;border-radius:4px;background:rgba(255,255,255,.22)}.gauge i.on{background:#7fe0cf}
+.card .gauge i{background:var(--line)}.card .gauge i.on{background:var(--teal)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0 14px}
+.tiles a{background:var(--card);border-radius:22px;padding:16px 6px 13px;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:700;font-size:15px;text-align:center}
+@media(min-width:620px){.tiles{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.line{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:22px;padding:14px 16px;text-decoration:none;color:var(--ink);margin-bottom:12px}
+.line .ico{width:46px;height:46px}
+.line b{display:block;font-size:16px}.line span.s{font-size:14px;color:var(--mute)}
+/* bilan */
+.bil{display:flex;flex-direction:column;height:100dvh}
+.bh{background:var(--card);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;display:flex;align-items:center;gap:10px}
+.prog{display:flex;gap:4px;margin-top:6px}.prog i{flex:1;height:5px;border-radius:3px;background:var(--lilac)}.prog i.on{background:var(--coral)}
+.spk{width:46px;height:46px;border-radius:50%;border:0;background:var(--lilac);color:var(--plum2);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.spk.off{opacity:.5}
+.log{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:84%;padding:11px 15px;border-radius:20px;white-space:pre-wrap;font-size:16px;line-height:1.4}
+.msg.bot{background:var(--card);border-bottom-left-radius:6px;align-self:flex-start}
+.msg.me{background:var(--plum);color:#fff;border-bottom-right-radius:6px;align-self:flex-end;font-weight:700}
+.msg.wide{max-width:100%;width:100%;background:transparent;padding:0;white-space:normal}
+.msg.alert{background:light-dark(#ffe6df,#3d1d16);border:1.5px solid var(--coral)}
+.dots::after{content:"…";animation:d 1s steps(3) infinite}@keyframes d{0%{opacity:.2}50%{opacity:1}}
+.sheet{background:var(--card);border-radius:28px 28px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:12px;box-shadow:0 -6px 20px rgba(74,42,138,.08)}
+.qr{display:flex;flex-wrap:wrap;gap:8px}
+.qr .nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;width:100%}
+.qr .n{min-height:46px;border:0;border-radius:12px;font-weight:800;font-size:17px;cursor:pointer;color:#231a33}
+.vbar{display:flex;align-items:center;gap:12px;background:light-dark(#fff3ef,#33201c);border-radius:22px;padding:8px 10px}
+.vbar .bigmic{width:62px;height:62px;border-radius:50%;border:6px solid light-dark(#ffd3c7,#5a2c22);background:var(--coral);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.vbar.live .bigmic{animation:pulse 1.2s infinite}@keyframes pulse{50%{border-color:var(--coral)}}
+.vbar .vs{flex:1}.vbar .vs b{display:block;font-size:14px;color:var(--coral2)}.vbar .vs span{font-size:16px;font-weight:700}
+.cin{display:flex;gap:8px}
+svg.body .z{cursor:pointer;stroke:var(--plum2);stroke-width:1.2;stroke-dasharray:3 3;fill:transparent}
+svg.body .z.on{stroke:none}
+.ev{border:2px solid var(--teal)}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--lilac);color:var(--plum2);white-space:nowrap;align-self:start}
+/* listes */
+.sec{margin:22px 0 10px;font-size:18px}
+.exo{background:var(--card);border-radius:20px;padding:10px 12px;margin-bottom:8px}
+.exo summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer}
+.exo summary::-webkit-details-marker{display:none}
+.exo .ico{width:48px;height:48px}
+.exo summary b{display:block}.exo summary .s{font-size:14px;color:var(--mute)}
+.exo ol{margin:10px 0;padding-left:22px}
+.pl{width:46px;height:46px;border-radius:50%;border:0;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.pl.pu{background:var(--plum)}
+.done-b{opacity:.65}
+.sum{background:var(--teal);color:#fff;border-radius:26px;padding:16px;display:flex;gap:14px;align-items:center}
+.sum svg.body{width:56px;flex:none}
+ol.script li{padding:3px 6px;border-radius:8px}ol.script li.on{background:var(--lilac);font-weight:800}
+.steps{display:flex;gap:6px;margin:0 0 16px}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--coral)}
+.f{display:grid;gap:6px;margin-bottom:14px}.f label,.f>span{font-weight:700;font-size:15px}
+.f2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.trow{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));padding:12px;border:1.5px dashed var(--line);border-radius:16px;margin-bottom:10px}
+.kpi{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpi .card b{display:block;font-size:30px;font-weight:800}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.bar span{display:block;height:14px;border-radius:7px}
+svg#chart{width:100%;height:240px;display:block}
+.demo{font-size:13px;font-weight:800;color:var(--coral2)}
+pre{white-space:pre-wrap;background:var(--lilac);padding:14px;border-radius:14px;font:14px/1.5 Nunito,sans-serif}
+.tabs2{display:flex;gap:8px;margin-bottom:16px}
+input[type=range]{padding:0;border:0;accent-color:var(--coral);height:48px;background:none}
+.bignum{font-size:64px;font-weight:800;line-height:1;text-align:center}
+.hero{background:var(--lilac);border-radius:26px;padding:22px;margin-bottom:16px}
+.kicker{font-weight:800;color:var(--coral2);margin-bottom:6px}
+.gl{font-size:14px;font-weight:700;color:var(--mute);margin-bottom:6px}
+</style>
+
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dk(new Date());
+const addDays=(k,n)=>{const[y,m,d]=k.split('-').map(Number);return dk(new Date(y,m-1,d+n))};
+const toDate=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtD=(k,o={weekday:'long',day:'numeric',month:'long'})=>toDate(k).toLocaleDateString('fr-FR',o);
+const avg=a=>{a=a.filter(v=>v!=null&&!isNaN(v));return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
+const r1=v=>v==null?'–':(Math.round(v*10)/10).toString().replace('.',',');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- données ---------- */
+const S={profile:null,days:{},rdv:{}};
+const LS='fibrocompagnon-v1';
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.profile=j.profile||null;S.days=j.days||{};S.rdv=j.rdv||{}}}catch(e){}
+let DB=null,BASE=null,AI=null,TTS=null,DICT=null;
+const cacheLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const inflight={},queued={};
+async function writeDoc(name,obj){
+  if(!DB)return;
+  if(inflight[name]){queued[name]=obj;return}
+  inflight[name]=true;
+  try{const ref=DB.doc(BASE+'/'+name);if(obj==null)await ref.delete();else await ref.set(JSON.parse(JSON.stringify(obj)))}catch(e){console.warn('db',e)}
+  inflight[name]=false;
+  if(name in queued){const o=queued[name];delete queued[name];writeDoc(name,o)}
+}
+const saveProfile=()=>{cacheLocal();writeDoc('profile',S.profile)};
+const saveDay=k=>{k=k||today();cacheLocal();writeDoc('day-'+k,S.days[k])};
+const saveRdv=id=>{cacheLocal();writeDoc('rdv-'+id,S.rdv[id]??null)};
+let dayTimer;const saveDayLater=()=>{clearTimeout(dayTimer);dayTimer=setTimeout(()=>saveDay(),700)};
+const day=(k=today())=>S.days[k]||(S.days[k]={});
+const adj=(m,f)=>S.profile?.sexe==='Femme'?f:m;
+
+/* ---------- référentiels ---------- */
+const ZONES={tete:'Tête',nuque:'Nuque',epaules:'Épaules',hautdos:'Haut du dos',bras:'Bras',mains:'Mains',basdos:'Bas du dos',hanches:'Hanches',jambes:'Jambes',genoux:'Genoux',pieds:'Pieds'};
+const ZE={tete:[[110,40,22,22]],nuque:[[110,75,15,8]],epaules:[[80,93,16,11],[140,93,16,11]],hautdos:[[110,118,30,16]],bras:[[56,150,12,26],[164,150,12,26]],mains:[[44,234,11,13],[176,234,11,13]],basdos:[[110,182,34,12]],hanches:[[86,207,14,12],[134,207,14,12]],jambes:[[89,252,12,25],[131,252,12,25],[87,346,10,22],[133,346,10,22]],genoux:[[88,300,12,11],[132,300,12,11]],pieds:[[84,398,15,8],[136,398,15,8]]};
+const SYMPT=['Douleurs diffuses','Fatigue','Troubles du sommeil','Raideur au réveil','Brouillard mental','Maux de tête','Troubles digestifs','Anxiété','Moral bas','Sensibilité au froid, bruit, lumière','Fourmillements','Jambes sans repos'];
+const NEEDS=['Mieux gérer la douleur','Retrouver de l\'énergie','Mieux dormir','Bouger sans me faire mal','Gérer le stress','Mieux manger','Comprendre ma maladie','Préparer mes consultations','Garder mon travail'];
+const TTYPES=['Médicament','Activité physique adaptée','Kinésithérapie','Psychothérapie / TCC','Relaxation / méditation','Éducation thérapeutique','Balnéothérapie','Autre'];
+
+const MOB=[
+ {id:'oui',n:'Oui-non tout doux',z:['nuque','tete'],pos:'assis',min:3,s:['Asseyez-vous, dos soutenu, épaules relâchées.','Inclinez lentement la tête vers l\'avant, puis revenez au centre. 5 fois.','Tournez la tête vers la droite puis vers la gauche, sans chercher l\'amplitude. 5 fois de chaque côté.','Respirez calmement. Arrêtez dès qu\'une douleur vive apparaît.']},
+ {id:'incl',n:'Inclinaison latérale de la nuque',z:['nuque','epaules'],pos:'assis',min:2,s:['Laissez l\'oreille droite descendre vers l\'épaule droite, sans lever l\'épaule.','Restez 3 respirations, puis revenez lentement.','Même chose à gauche. 3 fois de chaque côté.']},
+ {id:'cercles',n:'Cercles d\'épaules',z:['epaules','hautdos'],pos:'assis',min:2,s:['Bras le long du corps, dessinez de petits cercles avec les épaules vers l\'arrière.','8 cercles lents, puis 8 vers l\'avant.','Gardez la respiration fluide.']},
+ {id:'hauss',n:'Hausser et relâcher',z:['epaules','nuque'],pos:'assis',min:2,s:['Inspirez en montant doucement les épaules vers les oreilles.','Expirez en les laissant retomber, comme un poids qu\'on dépose.','5 à 8 fois, sans crispation.']},
+ {id:'chat',n:'Dos rond, dos creux assis',z:['hautdos','basdos'],pos:'assis',min:3,s:['Assis au bord de la chaise, mains sur les cuisses.','En expirant, arrondissez le dos et regardez votre nombril.','En inspirant, redressez-vous et ouvrez la poitrine.','6 à 8 fois, au rythme du souffle.']},
+ {id:'ouv',n:'Ouverture de la poitrine',z:['hautdos','epaules'],pos:'assis',min:2,s:['Mains posées derrière la tête ou sur les épaules.','Inspirez en écartant doucement les coudes.','Expirez en les rapprochant. 6 fois.']},
+ {id:'bascule',n:'Bascule du bassin',z:['basdos','hanches'],pos:'lit',min:3,s:['Allongé(e) sur le dos, genoux pliés, pieds à plat.','En expirant, plaquez doucement le bas du dos contre le matelas.','En inspirant, relâchez. 8 à 10 fois, sans forcer.']},
+ {id:'genou',n:'Genou vers la poitrine',z:['basdos','hanches'],pos:'lit',min:3,s:['Allongé(e), genoux pliés.','Ramenez un genou vers la poitrine avec les mains, sans tirer fort.','Restez 3 respirations, reposez. Alternez, 3 fois de chaque côté.']},
+ {id:'essuie',n:'Essuie-glace des genoux',z:['basdos','hanches'],pos:'lit',min:3,s:['Allongé(e), genoux pliés et serrés, bras ouverts.','Laissez les genoux basculer un peu vers la droite, revenez, puis vers la gauche.','Petite amplitude, 6 fois de chaque côté.']},
+ {id:'papillon',n:'Papillon allongé',z:['hanches'],pos:'lit',min:2,s:['Allongé(e), plantes des pieds l\'une contre l\'autre, genoux ouverts.','Glissez des coussins sous les genoux si besoin.','Restez 1 à 2 minutes en respirant dans le ventre.']},
+ {id:'mains',n:'Ouvrir, fermer les mains',z:['mains','bras'],pos:'assis',min:2,s:['Ouvrez grand les doigts, puis refermez doucement le poing sans serrer.','10 fois, lentement.','Terminez en secouant légèrement les mains.']},
+ {id:'poignets',n:'Cercles des poignets',z:['mains','bras'],pos:'assis',min:2,s:['Avant-bras posés sur la table, mains dans le vide.','Dessinez 8 cercles dans un sens, 8 dans l\'autre.']},
+ {id:'glisse',n:'Glissés des bras sur la table',z:['bras','epaules'],pos:'assis',min:3,s:['Assis face à une table, mains posées sur un torchon.','Faites glisser les mains vers l\'avant en expirant, revenez en inspirant.','8 fois, puis en dessinant de grands cercles.']},
+ {id:'talon',n:'Glissé du talon',z:['genoux','jambes','hanches'],pos:'lit',min:3,s:['Allongé(e), jambes tendues.','Faites glisser un talon vers les fesses en pliant le genou, puis repartez.','8 fois par jambe.']},
+ {id:'chevilles',n:'Pompe des chevilles',z:['pieds','jambes'],pos:'lit',min:2,s:['Pointez les pieds vers l\'avant, puis ramenez-les vers vous.','15 fois, puis 8 cercles de chaque cheville.']},
+ {id:'ext',n:'Extension du genou assis',z:['genoux','jambes'],pos:'assis',min:3,s:['Assis, dos contre le dossier.','Tendez lentement une jambe, tenez 2 secondes, reposez.','6 fois par jambe.']},
+ {id:'massage',n:'Auto-massage tempes et mâchoire',z:['tete','nuque'],pos:'assis',min:3,s:['Du bout des doigts, petits cercles sur les tempes.','Descendez vers les articulations de la mâchoire, bouche entrouverte.','Terminez à la base du crâne. Pression légère, jamais douloureuse.']},
+ {id:'marche',n:'Marche sur place douce',z:['jambes','hanches','pieds'],pos:'debout',min:5,s:['Près d\'un appui (chaise, mur).','Marchez sur place en levant peu les genoux, bras relâchés.','2 minutes, pause 1 minute, 2 minutes. Arrêtez si la fatigue monte.']}
+];
+
+const L=(t,p=3)=>({t,p});
+const GUIDES={
+ respiration:{n:'Respiration apaisante 4-6',cat:'Méditation',min:5,lines:[L('Installez-vous confortablement, assis ou allongé. Laissez vos yeux se fermer si vous le souhaitez.',4),L('Posez une main sur votre ventre.',3),L('Inspirez doucement par le nez en comptant jusqu\'à quatre. Un, deux, trois, quatre.',2),L('Expirez lentement par la bouche en comptant jusqu\'à six. Un, deux, trois, quatre, cinq, six.',2),L('Encore une fois. Inspirez sur quatre temps, le ventre se gonfle comme un ballon.',4),L('Expirez sur six temps, le ventre redescend.',6),L('Continuez à votre rythme. L\'expiration un peu plus longue que l\'inspiration envoie un signal de calme à votre corps.',20),L('Si une pensée arrive, notez-la simplement, et revenez au souffle.',20),L('Encore quelques respirations, tranquillement.',25),L('Reprenez maintenant une respiration naturelle. Bougez doucement les doigts, les pieds.',4),L('Ouvrez les yeux quand vous êtes prêt. Merci pour ce moment.',1)]},
+ scan:{n:'Scan corporel du soir',cat:'Méditation',min:10,lines:[L('Allongez-vous dans votre lit, un coussin sous les genoux si cela vous soulage. Fermez les yeux.',5),L('Prenez trois respirations lentes. À chaque expiration, laissez le matelas vous porter un peu plus.',12),L('Portez votre attention sur vos pieds. Remarquez simplement ce qui est là : chaleur, fraîcheur, picotements, ou rien de particulier.',15),L('Remontez vers les chevilles, les mollets, les genoux. Sans rien changer, observez.',15),L('Les cuisses, les hanches, le bassin. Si une zone est douloureuse, envoyez-lui votre souffle, comme une vague douce qui passe et repart.',18),L('Le bas du dos, le ventre qui se soulève et s\'abaisse.',15),L('La poitrine, le haut du dos, les épaules. Laissez les épaules s\'éloigner des oreilles.',15),L('Les bras, les mains, jusqu\'au bout des doigts.',12),L('La nuque, la mâchoire. Desserrez les dents, laissez la langue se reposer.',12),L('Le visage, le front, le tour des yeux. Tout s\'adoucit.',12),L('Sentez maintenant votre corps entier, d\'un seul tenant, posé et soutenu.',20),L('Vous avez traversé cette journée. Vous pouvez la laisser derrière vous.',8),L('Restez ainsi, et laissez venir le sommeil à son rythme.',1)]},
+ relax:{n:'Relâchement progressif tout en douceur',cat:'Relaxation',min:8,lines:[L('Assis ou allongé, prenez une respiration profonde.',5),L('Pensez à vos mains. Sans les serrer, imaginez qu\'elles deviennent lourdes et chaudes.',15),L('Ce poids et cette chaleur remontent dans les avant-bras, puis dans les bras.',15),L('Les épaules se déposent, comme un manteau qu\'on enlève.',15),L('La chaleur descend dans le dos, vertèbre après vertèbre.',15),L('Elle gagne le bassin, les cuisses, les jambes, jusqu\'aux pieds.',15),L('Tout votre corps est lourd, chaud, détendu. Rien à faire, rien à réussir.',25),L('Pour revenir, inspirez profondément, étirez-vous doucement, et ouvrez les yeux.',1)]},
+ yoga:{n:'Yoga doux sur chaise',cat:'Yoga',min:10,lines:[L('Asseyez-vous au bord d\'une chaise stable, pieds à plat, mains sur les cuisses.',5),L('Grandissez-vous en inspirant, comme si un fil vous tirait vers le haut. Expirez en relâchant les épaules.',10),L('Inspirez en levant les bras sur les côtés, aussi haut que confortable. Expirez en les reposant. Trois fois.',20),L('Posez la main droite sur le genou gauche, la main gauche sur la chaise. Tournez doucement le buste vers la gauche. Trois respirations.',18),L('Revenez au centre et faites l\'autre côté.',18),L('Mains sur les genoux : en expirant, arrondissez le dos ; en inspirant, ouvrez la poitrine. Quatre fois.',20),L('Inclinez le buste vers la droite, bras gauche au-dessus de la tête si possible. Puis à gauche.',20),L('Fermez les yeux, mains sur le ventre, et observez trois respirations.',15),L('Remerciez votre corps pour ce qu\'il a pu faire aujourd\'hui, même si c\'était peu.',1)]},
+ lieu:{n:'Mon lieu ressource',cat:'Méditation',min:7,lines:[L('Installez-vous et fermez les yeux. Respirez tranquillement.',8),L('Imaginez un lieu où vous vous sentez en sécurité et apaisé : réel ou inventé.',12),L('Regardez autour de vous. Quelles couleurs ? Quelle lumière ?',15),L('Écoutez. Le vent, l\'eau, le silence ?',15),L('Sentez la température de l\'air sur votre peau, le sol sous vos pieds.',15),L('Dans ce lieu, votre corps peut se reposer. La douleur peut être là, mais elle n\'occupe pas toute la place.',20),L('Sachez que vous pouvez revenir ici quand vous le voulez, en quelques respirations.',10),L('Doucement, revenez dans la pièce. Bougez les mains, ouvrez les yeux.',1)]},
+ reveil:{n:'Réveil en douceur dans le lit',cat:'Routine du matin',min:5,lines:[L('Avant de vous lever, restez allongé sur le dos. Bonjour.',4),L('Prenez trois respirations un peu plus amples que d\'habitude.',10),L('Bougez les doigts et les orteils, ouvrez et fermez les mains. Dix fois.',15),L('Dessinez des cercles avec les chevilles et les poignets, dans un sens puis dans l\'autre.',15),L('Bras au-dessus de la tête, étirez-vous longuement, comme un chat, en bâillant si ça vient.',10),L('Ramenez un genou vers la poitrine, puis l\'autre. Trois respirations chacun.',20),L('Genoux pliés, laissez-les basculer doucement d\'un côté puis de l\'autre.',15),L('Roulez sur le côté, et poussez avec les bras pour vous asseoir au bord du lit. Prenez votre temps.',8),L('Assis, posez une intention pour la journée. Vous pourrez la dire à voix haute juste après.',1)]}
+};
+
+const PDJ=[{t:'Porridge express',d:'Flocons d\'avoine, lait ou boisson végétale, fruits rouges surgelés, quelques noix',m:5},{t:'Tartines complètes',d:'Pain complet, fromage frais, un kiwi ou une orange',m:3},{t:'Yaourt, compote, amandes',d:'Yaourt nature, compote sans sucre ajouté, une poignée d\'amandes',m:2},{t:'Œufs brouillés et pain',d:'Deux œufs, pain complet, quelques tomates cerises',m:8}];
+const REPAS=[{t:'Bowl de lentilles',d:'Lentilles cuites en bocal, crudités râpées, huile de colza, herbes',m:8},{t:'Sardines et pommes de terre',d:'Sardines à l\'huile, pommes de terre vapeur, salade verte',m:15},{t:'Papillote de poisson',d:'Filet de poisson, courgettes, citron, huile d\'olive — 20 min au four sans surveillance',m:10},{t:'Soupe maison en grande quantité',d:'Légumes de saison, à congeler en portions pour les jours sans énergie',m:30},{t:'Poêlée riz complet et pois chiches',d:'Riz complet précuit, pois chiches, légumes surgelés, curcuma et poivre',m:12},{t:'Omelette aux épinards',d:'Œufs, épinards surgelés, un peu de fromage râpé, pain complet',m:10}];
+
+/* ---------- calculs ---------- */
+function energy(d){if(!d||d.pain==null)return null;const f=d.fatigue??5,s=d.sleepQ??5;return clamp(Math.round(10-(f*.45+d.pain*.35+(10-s)*.2)),0,10)}
+function plan(d){
+  const e=energy(d)??5,p=d?.pain??5;
+  const lvl=e<=3||p>=8?'repos':e<=6?'doux':'actif';
+  let zones=d?.zones?.length?d.zones:['nuque','epaules','basdos'];
+  if(zones.includes('diffuse'))zones=Object.keys(ZONES);
+  const n=lvl==='repos'?2:lvl==='doux'?3:4;
+  const pool=MOB.filter(x=>x.z.some(z=>zones.includes(z))&&(lvl==='actif'||x.pos!=='debout'));
+  pool.sort((a,b)=>(lvl==='repos'?(a.pos==='lit'?-1:1)-(b.pos==='lit'?-1:1):0));
+  const exos=[];for(let r=0;r<4&&exos.length<n;r++)for(const z of zones){const x=pool.find(m=>m.z.includes(z)&&!exos.includes(m));if(x&&exos.length<n)exos.push(x)}
+  const relax=lvl==='repos'?'scan':p>=5?'respiration':'yoga';
+  const marche=lvl==='actif'?'Marche douce de 15 à 20 minutes, à un rythme où vous pouvez parler.':lvl==='doux'?'Une ou deux marches de 5 à 10 minutes dans la journée.':'Repos actif : alternez 15 minutes d\'activité légère et 15 minutes de pause.';
+  return {lvl,e,exos,relax,marche};
+}
+const LVL={repos:'Journée cocon',doux:'Journée douce',actif:'Journée en mouvement'};
+function entries(keys,src){return keys.map(k=>src[k]?{k,...src[k]}:{k})}
+function upcoming(){const k=today();return Object.entries(S.rdv).map(([id,r])=>({id,...r})).filter(r=>r.date>=k).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
+function hasMeds(){return (S.profile?.traitements||[]).some(t=>t.type==='Médicament')}
+
+/* ---------- silhouette ---------- */
+function bodySVG(sel=[],inter=false,pain=5){
+  const all=sel.includes('diffuse');
+  const op=.35+clamp(pain??5,0,10)*.06;
+  let z='';
+  for(const [id,els] of Object.entries(ZE)){
+    const on=all||sel.includes(id);
+    if(!inter&&!on)continue;
+    z+=els.map(([cx,cy,rx,ry])=>`<ellipse class="z${on?' on':''}" data-z="${id}" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" ${on?`style="fill:#f2613f;fill-opacity:${op}"`:''}><title>${ZONES[id]}</title></ellipse>`).join('');
+  }
+  return `<svg class="body" viewBox="0 0 220 420" role="img" aria-label="Silhouette, zones douloureuses : ${esc(all?'diffuses':sel.map(s=>ZONES[s]).filter(Boolean).join(', ')||'aucune')}">
+  <g fill="var(--sil)" stroke="none" stroke-linejoin="round" stroke-linecap="round">
+   <path d="M72 92 L52 168 L42 234" fill="none" stroke-width="20" stroke="var(--sil)"/><path d="M148 92 L168 168 L178 234" fill="none" stroke-width="20" stroke="var(--sil)"/>
+   <path d="M92 204 L88 300 L86 394" fill="none" stroke-width="26" stroke="var(--sil)"/><path d="M128 204 L132 300 L134 394" fill="none" stroke-width="26" stroke="var(--sil)"/>
+   <path d="M70 86 Q110 76 150 86 L156 202 Q110 216 64 202 Z"/>
+   <rect x="100" y="62" width="20" height="20" rx="6"/><circle cx="110" cy="40" r="25"/>
+  </g>${z}</svg>`;
+}
+function gauge(e){if(e==null)return '';return `<div class="gl">Réserve d'énergie estimée : ${e}/10</div><div class="gauge" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i class="${i<e?'on':''}"></i>`).join('')}</div>`}
+const painInk=v=>`hsl(${clamp(140-v*14,0,140)} 65% 34%)`;
+const painColor=v=>`hsl(${clamp(140-v*14,0,140)} 70% ${v>=7?60:72}%)`;
+
+/* ---------- IA ---------- */
+const GUIDE_IA=`Tu es FibroCompagnon, compagnon de suivi bienveillant pour une personne vivant avec une fibromyalgie. Tu vouvoies, phrases courtes, chaleureuses, concrètes, sans jargon et sans infantiliser. Tu t'appuies sur la recommandation HAS de juillet 2025 : reconnaissance de la souffrance, approche d'abord non médicamenteuse, activité physique adaptée progressive et régulière, alternance activité/repos (fractionnement, éviter l'effet rebond), éducation thérapeutique, techniques corps-esprit (relaxation, méditation, yoga doux), hygiène du sommeil, alimentation équilibrée sans régime restrictif ni compléments sauf carence avérée. Tu ne poses aucun diagnostic, ne proposes jamais de modifier, arrêter ou commencer un médicament (renvoie vers le médecin), et signales tout symptôme inhabituel (fièvre, douleur thoracique, perte de force, chute) comme motif d'appel au médecin ou au 15. Si la personne évoque des idées suicidaires ou une détresse aiguë, oriente vers le 3114 (24 h/24) et le 15/112.`;
+function ctx(n=7){
+  const p=S.profile||{},k=today();
+  const tr=(p.traitements||[]).filter(t=>t.nom).map(t=>`${t.nom} (${t.type}${t.dose?', '+t.dose:''}${t.debut?', depuis le '+t.debut:''})`).join('; ')||'non renseignés';
+  const lines=[];
+  for(let i=n-1;i>=0;i--){const kk=addDays(k,-i),d=S.days[kk];if(!d||d.pain==null)continue;
+    lines.push(`${kk}: douleur ${d.pain}/10, zones ${(d.zones||[]).map(z=>ZONES[z]||'diffuse').join('/')||'-'}, fatigue ${d.fatigue??'-'}/10, sommeil ${d.sleepQ??'-'}/10 (${d.sleepH??'-'} h, réveils ${d.wakes??'-'}), humeur ${d.mood??'-'}/5, activité veille ${['aucune','un peu','modérée','importante'][d.act]??'-'}, traitement pris ${d.meds??'-'}, alimentation ${d.food??'-'}${d.note?', note: '+d.note:''}${d.done?.length?', exercices faits: '+d.done.length:''}`)}
+  return `Profil : ${p.prenom||'?'}, ${p.age||'?'} ans, ${p.sexe||'?'}, ${p.poids||'?'} kg, ${p.taille||'?'} cm. Activité : ${p.heures??'?'} h/jour (${p.activite||'?'}), activité physique ${p.sport||'?'}. Symptômes : ${(p.symptomes||[]).join(', ')||'?'}. Antécédents : ${p.histo||'-'}. Traitements : ${tr}. Besoins : ${[...(p.besoins||[]),p.besoinsLibre].filter(Boolean).join(', ')||'-'}.\nJours récents :\n${lines.join('\n')||'aucun bilan'}`;
+}
+function aiErr(e){console.warn(e);if(e?.code==='not_granted'){AI=null;document.body.classList.remove('has-ai')}}
+const RED=/suicid|me tuer|en finir|plus envie de vivre|mourir|idées? noires?|me faire du mal/i;
+const RED2=/douleur (dans la |à la )?poitrine|thorac|fièvre|paralys|perte de force|chute|ne sens plus|malaise/i;
+function redFlag(t){
+  if(RED.test(t))return `Ce que vous ressentez compte beaucoup, et vous n'avez pas à le porter seul${adj('','e')}. Vous pouvez appeler le 3114, numéro national de prévention du suicide, gratuit et ouvert 24 h/24. En cas de danger immédiat : 15 ou 112. Si vous le pouvez, prévenez aussi un proche ou votre médecin aujourd'hui.`;
+  if(RED2.test(t))return 'Ce symptôme sort de vos douleurs habituelles : parlez-en rapidement à votre médecin. S\'il est brutal ou intense, appelez le 15 ou le 112.';
+  return null;
+}
+
+/* ---------- rendu ---------- */
+const P={home:'<path d="M3 11l9-8 9 8v10H5V11"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',chat2:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',body:'<circle cx="12" cy="4.5" r="2.5"/><path d="M12 8v7M6 10l6-2 6 2M8.5 21l3.5-6 3.5 6"/>',move:'<circle cx="12" cy="4" r="2"/><path d="M4 9l8-2 8 2M12 7v7l-4 7M12 14l4 7"/>',lotus:'<path d="M12 20c-4 0-8-3-8-7 3 0 6 2 8 5 2-3 5-5 8-5 0 4-4 7-8 7z"/><path d="M12 18c-2-3-2-7 0-11 2 4 2 8 0 11z"/>',bowl:'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',chart:'<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',back:'<path d="M15 5l-7 7 7 7"/>',next:'<path d="M9 5l7 7-7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',spk:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>',seat:'<circle cx="12" cy="5" r="3"/><path d="M12 8v5M7 21v-5h10v5M7 16l-1-4"/>',bed:'<path d="M2 17h20M2 13h4l3-3h6l3 3h4"/><circle cx="5" cy="10" r="2"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',check:'<path d="M5 12l5 5 9-10"/>'};
+const ic=(n,s=26,c='currentColor',w=2)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const PLAY='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+const MIC=ic('mic',22,'currentColor',2.2);
+const TILES=[['douleur','Douleur','body','#ffe3da','#c4421f'],['exercices','Exercices','move','#dcf1ef','#14706d'],['relaxation','Relaxation','lotus','#e6dcf7','#4a2a8a'],['alimentation','Repas','bowl','#fff0cc','#9a6a00'],['agenda','Agenda','cal','#dfe8fb','#2c56a8'],['suivi','Mon suivi','chart','#ffe3ef','#a8285e']];
+const TITLES={douleur:'Ma douleur',exercices:'Ma séance du jour',relaxation:'Relaxation guidée',alimentation:'Mes repas',agenda:'Agenda',suivi:'Mon suivi',routines:'Routines',profil:'Mon profil'};
+const TABS=[['accueil','Accueil','home'],['bilan','Bilan','chat'],['douleur','Douleur','plus'],['suivi','Suivi','chart'],['profil','Moi','user']];
+const VIEWS=['accueil','bilan','douleur','exercices','relaxation','alimentation','agenda','suivi','routines','profil'];
+let VIEW='accueil';
+const main=$('#app');
+function route(){
+  let v=location.hash.slice(1)||'accueil';
+  if(!VIEWS.includes(v))v='accueil';
+  if(!S.profile)v='profil';
+  stopGuide();
+  VIEW=v;
+  document.body.classList.toggle('v-bilan',v==='bilan');
+  $('#nav').innerHTML=TABS.map(([id,n,i])=>id==='douleur'?`<a href="#douleur" class="fab" aria-label="Noter ma douleur"><span>${ic('plus',28,'#fff',2.6)}</span>Douleur</a>`:`<a href="#${id}" class="${id===v?'on':''}">${ic(i)}${n}</a>`).join('');
+  $('#tabs').style.display=S.profile?'':'none';
+  render();
+  window.scrollTo(0,0);
+}
+function render(){
+  const f=V[VIEW];
+  const head=TITLES[VIEW]&&!(VIEW==='profil'&&!S.profile)?`<div class="ph"><a class="back" href="#accueil" aria-label="Retour à l'accueil">${ic('back',24,'currentColor',2.2)}</a><h1>${TITLES[VIEW]}</h1></div>`:'';
+  main.innerHTML=head+f();
+  if(VIEW==='suivi')drawChart();
+  if(VIEW==='bilan')startChat();
+}
+function greet(){const h=new Date().getHours();return h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir'}
+const V={};
+
+V.accueil=()=>{
+  const k=today(),d=S.days[k]||{},p=S.profile,e=energy(d),pl=plan(d),h=new Date().getHours(),nx=upcoming()[0];
+  const done=!!d.eval;
+  return `
+<div class="top"><div><p>${fmtD(k)}</p><h1>${greet()} ${esc(p.prenom||'')}</h1></div><a class="av" href="#profil" aria-label="Mon profil">${esc((p.prenom||'?')[0].toUpperCase())}</a></div>
+<section class="hello">
+  ${done?`<div class="q"><span class="ico">${ic('check',28,'#fff',2.4)}</span><span>${LVL[pl.lvl]} · douleur ${d.pain}/10</span></div>
+    <p style="margin:0;font-size:15px;color:#e9e0fb">${esc((d.eval.message||'').split('. ').slice(0,2).join('. '))}</p>
+    <div class="gl" style="color:#d9cdf2;margin:0">Réserve d'énergie : ${e}/10</div><div class="gauge" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i class="${i<e?'on':''}"></i>`).join('')}</div>
+    <div class="row" style="flex-wrap:nowrap"><a class="go" href="#exercices">Ma séance du jour</a><a class="mk" href="#bilan" aria-label="Reparler avec mon compagnon">${ic('chat',24,'#fff')}</a></div>`
+  :`<div class="q"><span class="ico">${ic('chat2',28,'#fff')}</span><span>Comment allez-vous ${h<12?'ce matin':h<18?'cet après-midi':'ce soir'} ?</span></div>
+    <div class="row" style="flex-wrap:nowrap"><a class="go" href="#bilan">Faire mon bilan · 2 min</a><button class="mk mic" data-act="voicebilan" aria-label="Répondre à voix haute">${MIC}</button></div>
+    <p class="hint mic">Touchez le micro pour répondre à voix haute</p>`}
+</section>
+<div class="tiles">${TILES.map(([id,n,i,bg,c])=>`<a href="#${id}"><span class="ico" style="background:${bg}">${ic(i,28,c)}</span>${n}</a>`).join('')}</div>
+<a class="line" href="#routines"><span class="ico" style="background:#fff0cc">${ic(h<15?'sun':'moon',24,'#9a6a00')}</span><span style="flex:1"><b>${h<15?'Routine du matin':'Routine du coucher'}</b><span class="s">${h<15?(d.objective?'Objectif : '+esc(d.objective):'Étirements au lit · objectif du jour'):'Gratitude · tracas · scan corporel'}</span></span>${ic('next',20,'var(--mute)')}</a>
+${nx?`<a class="line" href="#agenda"><span class="ico" style="background:#dfe8fb">${ic('cal',24,'#2c56a8')}</span><span style="flex:1"><b>${fmtD(nx.date,{weekday:'long',day:'numeric',month:'long'})}${nx.time?' · '+esc(nx.time):''}</b><span class="s">${esc(nx.who)}${nx.why?' — '+esc(nx.why):''}</span></span>${ic('next',20,'var(--mute)')}</a>`:''}`;
+};
+
+V.douleur=()=>{
+  const d=S.days[today()]||{},q=d.quick||[],v=q.length?q[q.length-1].v:(d.pain??5);
+  PZ=PZ||[...(d.zones||[])];
+  return `<div class="card" style="text-align:center"><p class="mute" style="margin:0">Intensité en ce moment</p><div class="bignum" id="qpv" style="color:${painInk(v)}">${v}</div>
+  <input type="range" min="0" max="10" step="1" id="qp" value="${v}" aria-label="Douleur de 0 à 10"><div class="row" style="justify-content:space-between"><span class="small mute">0 · aucune</span><span class="small mute">10 · insupportable</span></div></div>
+  <div class="card" style="margin-top:12px"><h3>Où avez-vous mal ?</h3><p class="small mute">Touchez la silhouette ou les noms.</p>
+  <div style="display:grid;grid-template-columns:minmax(0,140px) minmax(0,1fr);gap:12px;align-items:start"><div id="pzb">${bodySVG(PZ,true,v)}</div><div class="row">${Object.entries(ZONES).map(([id,n])=>`<button class="chip ${PZ.includes(id)?'on':''}" data-act="pz" data-z="${id}">${n}</button>`).join('')}</div></div></div>
+  <div class="card" style="margin-top:12px"><label class="f"><span>Une précision ? (facultatif)</span><div class="row" style="flex-wrap:nowrap"><input id="pnote" placeholder="Après le ménage, en fin de journée…"><button class="btn mic" data-act="mic" data-t="pnote" aria-label="Dicter">${MIC}</button></div></label>
+  <button class="btn primary wide" data-act="quickpain">Enregistrer</button></div>
+  ${q.length?`<h2 class="sec">Aujourd'hui</h2><div class="card">${q.slice().reverse().map(x=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(x.h)}</b><span>${x.v}/10${x.zones?.length?' · '+esc(x.zones.map(z=>ZONES[z]).join(', ')):''}</span></div>`).join('')}</div>`:''}`;
+};
+let PZ=null;
+
+/* ---------- bilan conversationnel ---------- */
+const SQ=['Très mauvais','Mauvais','Moyen','Bon','Très bon'];
+const MOODS=['Très bas','Bas','Neutre','Plutôt bien','Très bien'];
+const FLOW=[
+ {k:'pain',type:'scale',q:()=>`${greet()} ${S.profile?.prenom||''}. Je suis content de vous retrouver. Pour commencer : quelle est l'intensité de votre douleur en ce moment, de 0 (aucune) à 10 (la pire imaginable) ?`,
+  ack:v=>{const y=S.days[addDays(today(),-1)]?.pain;let s=v>=7?'C\'est une douleur forte. Aujourd\'hui, on va ménager votre corps.':v>=4?'Merci. Une douleur bien présente, j\'en tiens compte.':'Tant mieux si la douleur se fait plus discrète.';if(y!=null&&y!==v)s+=` C'est ${Math.abs(v-y)} point${Math.abs(v-y)>1?'s':''} de ${v>y?'plus':'moins'} qu'hier.`;return s}},
+ {k:'zones',type:'body',q:()=>'Où avez-vous mal ? Touchez les zones sur la silhouette ou choisissez-les ci-dessous, puis validez.',
+  ack:z=>z.includes('diffuse')||z.length>=6?'Une douleur très étendue. Les jours comme celui-ci, la douceur prime sur l\'effort.':z.length?`Noté : ${z.map(x=>ZONES[x].toLowerCase()).join(', ')}.`:'Aucune zone particulière, très bien.'},
+ {k:'fatigue',type:'scale',q:()=>'Et votre fatigue, de 0 (en pleine forme) à 10 (épuisement total) ?',ack:v=>v>=7?'La fatigue est lourde aujourd\'hui. On va fractionner et garder de l\'énergie en réserve.':v>=4?'Une fatigue moyenne, on dosera les efforts.':null},
+ {k:'sleepQ',type:'chips',opts:SQ,vals:[0,2.5,5,7.5,10],q:()=>'Parlons de votre nuit. Comment avez-vous dormi ?',ack:v=>v<=2.5?'Les nuits difficiles pèsent souvent sur la douleur du lendemain. Je surveille ce lien dans votre suivi.':null},
+ {k:'sleepH',type:'chips',opts:['Moins de 4 h','4 h','5 h','6 h','7 h','8 h','9 h et plus'],vals:[3.5,4,5,6,7,8,9],q:()=>'Combien d\'heures environ ?'},
+ {k:'wakes',type:'chips',opts:['Aucun','1 ou 2','3 ou plus'],vals:[0,1.5,3],q:()=>'Combien de réveils pendant la nuit ?',ack:v=>v>=3?'Des réveils fréquents, c\'est épuisant. Ce soir, je vous proposerai une routine du coucher pour aider.':null},
+ {k:'mood',type:'chips',opts:MOODS,vals:[1,2,3,4,5],q:()=>'Comment est votre moral ce matin ?',ack:v=>v<=2?`Merci de me le dire. Les jours où le moral est bas comptent aussi : soyez indulgent${adj('','e')} avec vous-même.`:v>=4?'Ça fait plaisir à lire.':null},
+ {k:'meds',type:'chips',opts:['Oui','Partiellement','Non'],vals:['Oui','Partiellement','Non'],skip:()=>!hasMeds(),q:()=>'Avez-vous pris votre traitement comme prévu hier ?',ack:v=>v==='Non'?'D\'accord, je le note sans jugement. Si c\'est à cause d\'effets indésirables, parlez-en à votre médecin.':null},
+ {k:'act',type:'chips',opts:['Pas du tout','Un peu (moins de 15 min)','Modérément (15 à 30 min)','Beaucoup (plus de 30 min)'],vals:[0,1,2,3],q:()=>'Hier, avez-vous pu bouger un peu ?',ack:v=>{const p=day().pain??0;return v===3&&p>=6?'Attention à l\'effet rebond : après une journée très active, la douleur peut monter le lendemain. Aujourd\'hui, pensez à fractionner.':v===0&&p<6?'Aujourd\'hui pourrait être l\'occasion d\'un petit pas, même 5 minutes.':null}},
+ {k:'food',type:'chips',opts:['Équilibré','Irrégulier','Peu d\'appétit','Grignotage','Troubles digestifs'],vals:null,q:()=>'Côté alimentation, comment avez-vous mangé hier ? Vous pouvez aussi l\'écrire.'},
+ {k:'note',type:'text',opts:['Non, c\'est tout'],q:()=>'Y a-t-il autre chose que vous aimeriez me dire ? Un souci, un événement, une petite victoire ?'}
+];
+let CH=null;
+let READ=(()=>{try{return localStorage.getItem('fc-read')!=='0'}catch(e){return true}})();
+function logEl(){return $('#log')}
+function addMsg(cls,text,html){const el=document.createElement('div');el.className='msg '+cls;if(html)el.innerHTML=html;else el.textContent=text;const lg=logEl();if(lg){lg.appendChild(el);lg.scrollTop=1e9}return el}
+let LASTSAY=null,VOICE_MODE=false;
+function say(t){if(READ&&TTS&&VIEW==='bilan'&&!(IN_CLAUDE&&DICT_ON))LASTSAY=TTS.speak(t,{language:'fr',rate:.95}).catch(()=>{});else LASTSAY=null}
+async function bot(text,html,cls=''){const t=addMsg('bot dots','');await wait(450);t.remove();if(text)say(text);return addMsg('bot '+cls,text,html)}
+V.bilan=()=>`
+<div class="bil">
+  <div class="bh">
+    <a class="back" href="#accueil" aria-label="Retour à l'accueil" style="background:none">${ic('back',24,'currentColor',2.2)}</a>
+    <div style="flex:1"><b style="font-size:18px">Bilan du jour</b><div class="prog" id="prog"></div></div>
+    <button class="spk tts-only ${READ?'':'off'}" data-act="read" aria-pressed="${READ}" aria-label="Lire les questions à voix haute">${ic('spk',22)}</button>
+  </div>
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="sheet">
+    <div class="qr" id="qr"></div>
+    <div class="vbar mic" id="vbar"><button class="bigmic" data-act="mic" data-t="cint" aria-label="Répondre à voix haute">${ic('mic',26,'currentColor',2.2)}</button><div class="vs" id="vs"><b>Répondre à voix haute</b><span class="small mute">Touchez le micro et parlez</span></div></div>
+    <form class="cin" id="cin"><input id="cint" autocomplete="off" placeholder="Ou écrivez votre réponse…" aria-label="Votre message"><button class="btn plum" aria-label="Envoyer" style="padding:0 16px">${ic('next',22,'currentColor',2.4)}</button></form>
+  </div>
+</div>`;
+function sideInfo(){
+  const pr=$('#prog');if(!pr||!CH)return;
+  const n=FLOW.filter(s=>!s.skip?.()).length,i=CH.mode==='free'?n:FLOW.slice(0,CH.i).filter(s=>!s.skip?.()).length;
+  pr.innerHTML=Array.from({length:n},(_,j)=>`<i class="${j<i?'on':''}"></i>`).join('');
+  pr.setAttribute('aria-label',`Question ${Math.min(i+1,n)} sur ${n}`);
+}
+function vstat(title,sub){const v=$('#vs');if(v)v.innerHTML=`<b>${esc(title)}</b><span${sub?'':' class="small mute"'}>${esc(sub||'Touchez le micro et parlez')}</span>`}
+
+function startChat(){
+  const d=S.days[today()]||{};
+  CH={i:0,sel:[],mode:'flow',hist:[]};
+  sideInfo();
+  if(d.eval){
+    bot(`${greet()} ${S.profile?.prenom||''}. Votre bilan d'aujourd'hui est déjà fait. Voici ce que je vous avais proposé.`).then(()=>{showEval(d.eval);freeMode(true)});
+  }else ask();
+}
+function freeMode(again){
+  CH.mode='free';
+  const qr=$('#qr');if(!qr)return;
+  qr.innerHTML=(again?'<button class="chip" data-act="redo">Refaire mon bilan</button>':'')+['J\'ai une question sur ma douleur','Comment mieux dormir ?','Je me sens découragé'+adj('','e')].map(t=>`<button class="chip ai-only" data-act="say" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+}
+function ask(){
+  while(CH.i<FLOW.length&&FLOW[CH.i].skip?.())CH.i++;
+  if(CH.i>=FLOW.length)return evaluate();
+  const s=FLOW[CH.i];
+  bot(s.q()).then(()=>{
+    const qr=$('#qr');if(!qr)return;
+    if(s.type==='scale')qr.innerHTML=Array.from({length:11},(_,v)=>`<button class="n" style="background:${painColor(v)}" data-act="ans" data-v="${v}">${v}</button>`).join('');
+    else if(s.type==='chips'||s.type==='text')qr.innerHTML=(s.opts||[]).map((o,i)=>`<button class="chip" data-act="ans" data-v="${i}">${esc(o)}</button>`).join('');
+    else if(s.type==='body'){CH.sel=[];addMsg('wide','',`<div class="card" style="max-width:300px">${bodySVG([],true)}</div>`).id='bodymsg';
+      qr.innerHTML=Object.entries(ZONES).map(([id,n])=>`<button class="chip" data-act="zone" data-z="${id}">${n}</button>`).join('')+'<button class="chip" data-act="zone" data-z="diffuse">Partout</button><button class="btn sm primary" data-act="zok">Valider</button>';}
+    sideInfo();
+    if(VOICE_PENDING){const t=VOICE_PENDING.join(' ').trim();VOICE_PENDING=null;if(t){submitText(t);return}}
+    if(VOICE_MODE&&!IN_CLAUDE&&DICT&&!DICT_ON)Promise.resolve(LASTSAY).finally(()=>{if(VIEW==='bilan'&&!DICT_ON&&VOICE_MODE){DICT_T='bilan';DICT.start().catch(()=>{})}});
+  });
+}
+function answer(val,label){
+  const s=FLOW[CH.i],k=today(),d=day(k);
+  addMsg('me',label);if($('#qr'))$('#qr').innerHTML='';
+  d[s.k]=val;d.t=Date.now();saveDay(k);sideInfo();
+  const rf=typeof val==='string'?redFlag(val):null;
+  const a=s.ack?.(val);
+  (async()=>{if(rf)await bot(rf,null,'alert');if(a)await bot(a);CH.i++;ask()})();
+}
+function localEval(d,pl){
+  const parts=[];
+  parts.push(pl.lvl==='repos'?`Votre réserve d'énergie est basse aujourd'hui (${pl.e}/10). C'est une journée pour prendre soin de vous sans vous juger : peu d'efforts, beaucoup de douceur.`:pl.lvl==='doux'?`Votre énergie est moyenne (${pl.e}/10). Vous pouvez bouger un peu, en fractionnant et en gardant des pauses.`:`Votre énergie est plutôt bonne (${pl.e}/10). Profitez-en, sans dépasser vos limites pour éviter l'effet rebond demain.`);
+  if(d.sleepQ!=null&&d.sleepQ<=2.5)parts.push('La nuit a été difficile : une sieste courte (20 minutes max) en début d\'après-midi peut aider.');
+  if(d.mood!=null&&d.mood<=2)parts.push('Votre moral est bas : un petit plaisir ou un échange avec un proche compte autant qu\'un exercice.');
+  const acts=[...pl.exos.map(x=>({type:'mobilisation',titre:x.n,duree_min:x.min,moment:'matin',pourquoi:'Pour '+x.z.map(z=>ZONES[z].toLowerCase()).join(', ')})),
+    {type:'relaxation',titre:GUIDES[pl.relax].n,duree_min:GUIDES[pl.relax].min,moment:pl.relax==='scan'?'soir':'après-midi',pourquoi:'Apaiser le système nerveux et la douleur'},
+    {type:'marche',titre:pl.marche,duree_min:pl.lvl==='actif'?20:pl.lvl==='doux'?10:5,moment:'après-midi',pourquoi:'Activité physique adaptée, recommandée en premier par la HAS'}];
+  return {energy:pl.e,level:pl.lvl,message:parts.join(' '),activites:acts,vigilance:null,src:'local'};
+}
+async function evaluate(){
+  const k=today(),d=day(k),pl=plan(d);
+  if($('#qr'))$('#qr').innerHTML='';
+  await bot('Merci pour toutes ces réponses. Je prends un instant pour faire le point avec vous…');
+  let ev=localEval(d,pl);
+  if(AI){
+    const t=addMsg('bot dots','Analyse en cours');
+    try{
+      const r=await AI.json(`${GUIDE_IA}\n\n${ctx(10)}\n\nBilan d'aujourd'hui (${k}) ci-dessus. Énergie estimée ${pl.e}/10, niveau « ${LVL[pl.lvl]} ». Exercices de la bibliothèque adaptés aux zones : ${pl.exos.map(x=>x.n).join(', ')}. Relaxation suggérée : ${GUIDES[pl.relax].n}.\n\nRéponds UNIQUEMENT par un objet JSON : {"message": "3 à 5 phrases chaleureuses au vouvoiement qui reflètent l'état du jour, font le lien avec les jours précédents si c'est pertinent (évolution, effet du sommeil, de l'activité ou d'un traitement) et donnent le cap de la journée", "activites": [{"type":"mobilisation|relaxation|marche|repos|alimentation|lien social|plaisir","titre":"court","duree_min":nombre,"moment":"matin|midi|après-midi|soir","pourquoi":"une phrase"}] (3 à 5 éléments, réalistes pour l'énergie du jour, en fractionnant), "vigilance": null ou une phrase si quelque chose justifie de contacter un médecin}`,{modelTier:'default'});
+      if(r&&r.message)ev={...ev,message:String(r.message),activites:Array.isArray(r.activites)&&r.activites.length?r.activites.slice(0,6):ev.activites,vigilance:r.vigilance||null,src:'ia'};
+    }catch(e){aiErr(e)}
+    t.remove();
+  }
+  d.eval=ev;saveDay(k);sideInfo();
+  showEval(ev);
+  await bot(AI?'Je reste là si vous voulez parler de votre journée, d\'une douleur ou poser une question. Écrivez-moi quand vous voulez.':'Votre bilan est enregistré. Vous retrouverez vos exercices du jour dans l\'onglet Exercices.');
+  freeMode(false);
+}
+const ACTLINK={mobilisation:'#exercices',relaxation:'#exercices',marche:'#exercices',alimentation:'#alimentation',repos:'#routines'};
+function showEval(ev){
+  addMsg('wide','',`<div class="card ev"><h3>${esc(LVL[ev.level]||'Votre journée')} · énergie ${ev.energy}/10</h3>${gauge(ev.energy)}<p>${esc(ev.message)}</p>
+  ${ev.vigilance?`<p class="msg alert" style="max-width:100%">${esc(ev.vigilance)}</p>`:''}
+  <div>${(ev.activites||[]).map(a=>`<div class="act"><span class="tag">${esc(a.moment||'')}</span><div><b>${esc(a.titre)}</b> · ${esc(a.duree_min)} min<br><span class="small mute">${esc(a.pourquoi||'')}</span></div></div>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><a class="btn sm primary" href="#exercices">Ma séance</a><a class="btn sm" href="#alimentation">Mes repas</a></div></div>`);
+}
+async function freeChat(text){
+  addMsg('me',text);
+  const rf=redFlag(text);if(rf)await bot(rf,null,'alert');
+  if(!AI){await bot('Le dialogue libre n\'est pas disponible ici. Vos réponses restent enregistrées et votre suivi se met à jour.');return}
+  CH.hist.push({role:'user',content:text});
+  if(CH.hist.length>16)CH.hist=CH.hist.slice(-16);
+  const pre=`${GUIDE_IA}\n\nContexte :\n${ctx(7)}\n\nConsignes : réponds en français, 2 à 5 phrases, au plus une question. Tu peux proposer un exercice, une technique de relaxation ou une astuce de fractionnement. Ne recommence pas par « Bonjour ».\n\nMessage de la personne : `;
+  const msgs=CH.hist.map((m,i)=>i===0?{role:'user',content:pre+m.content}:m);
+  const el=addMsg('bot dots','');
+  try{const r=await AI(msgs,{cache:false,onText:({text:t})=>{el.classList.remove('dots');el.textContent=t;if(logEl())logEl().scrollTop=1e9}});el.classList.remove('dots');el.textContent=r.text;CH.hist.push({role:'assistant',content:r.text})}
+  catch(e){aiErr(e);el.classList.remove('dots');el.textContent=e?.code==='rate_limited'?'Je reprends mon souffle, réessayez dans un instant.':'Je n\'ai pas pu répondre cette fois-ci.';CH.hist.pop()}
+}
+
+/* ---------- exercices & relaxation ---------- */
+let EXF='';
+const POS={assis:['seat','Assis'],lit:['bed','Allongé'],debout:['move','Debout']};
+function exoCard(x,done){
+  const [pi,pn]=POS[x.pos];
+  return `<details class="exo ${done?'done-b':''}"><summary><span class="ico" style="background:${x.pos==='lit'?'var(--lilac)':'#dcf1ef'}">${ic(pi,26,x.pos==='lit'?'var(--plum2)':'#14706d')}</span><span style="flex:1"><b>${esc(x.n)}</b><span class="s">${pn}${x.pos==='lit'?adj('','e'):x.pos==='assis'?adj('','e'):''} · ${x.min} min${done?' · fait':''}</span></span><button class="pl" data-act="playex" data-id="${x.id}" aria-label="Écouter les consignes">${PLAY}</button></summary><ol>${x.s.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><div class="row"><span class="small mute" style="flex:1">${x.z.map(z=>ZONES[z]).join(' · ')}</span><button class="btn sm ${done?'':'teal'}" data-act="done" data-id="${x.id}">${done?'Fait aujourd\'hui':'Marquer comme fait'}</button></div></details>`;
+}
+const GICON={respiration:'wind',scan:'moon',relax:'lotus',yoga:'seat',lieu:'sun',reveil:'sun'};
+function guideRow(id){const g=GUIDES[id];return `<details class="exo"><summary><span class="ico" style="background:var(--lilac)">${ic(GICON[id]||'lotus',26,'var(--plum2)')}</span><span style="flex:1"><b>${esc(g.n)}</b><span class="s">${g.cat} · ${g.min} min</span></span><button class="pl pu" data-act="play" data-g="${id}" aria-label="Lancer le guide">${PLAY}</button></summary><ol class="script" id="g-${id}">${g.lines.map(l=>`<li>${esc(l.t)}</li>`).join('')}</ol></details>`}
+V.exercices=()=>{
+  const d=S.days[today()]||{},pl=plan(d),done=d.done||[];
+  const zs=(d.zones||[]).map(z=>ZONES[z]?.toLowerCase()||'partout');
+  const tot=pl.exos.reduce((s,x)=>s+x.min,0);
+  const lib=MOB.filter(x=>!EXF||x.z.includes(EXF));
+  return `<p class="mute" style="margin-top:-8px"><b style="color:var(--teal)">${LVL[pl.lvl]}</b>${d.pain!=null?` · énergie ${pl.e}/10`:''}</p>
+  <section class="sum">${bodySVG(d.zones||[],false,d.pain)}<div style="flex:1;display:flex;flex-direction:column;gap:10px"><p style="margin:0;line-height:1.35">${d.pain!=null?`${tot} min pour ${zs.length?'<b>'+esc(zs.join(', '))+'</b>':'tout le corps'}, en douceur.`:'Séance douce par défaut. Faites votre bilan pour une séance adaptée.'}</p><button class="btn wide" data-act="seance" style="background:#fff;color:var(--teal);border:0">${PLAY}Séance guidée à voix haute</button></div></section>
+  <h2 class="sec">Mobilisation douce</h2>
+  ${pl.exos.map(x=>exoCard(x,done.includes(x.id))).join('')}
+  <div class="card small" style="margin-top:4px"><b>Bouger un peu :</b> ${esc(pl.marche)} L'activité physique adaptée, progressive et régulière, est le premier traitement recommandé par la HAS. Une gêne légère est acceptable ; une douleur vive est un signal d'arrêt.</div>
+  <h2 class="sec">Relaxation conseillée</h2>${guideRow(pl.relax)}
+  <h2 class="sec">Tous les exercices</h2>
+  <div class="row scroll" style="flex-wrap:nowrap;padding-bottom:8px"><button class="chip ${EXF?'':'on'}" data-act="exf" data-z="" style="flex:none">Tous</button>${Object.entries(ZONES).map(([id,n])=>`<button class="chip ${EXF===id?'on':''}" data-act="exf" data-z="${id}" style="flex:none">${n}</button>`).join('')}</div>
+  ${lib.map(x=>exoCard(x,done.includes(x.id))).join('')}`;
+};
+V.relaxation=()=>`<p class="mute" style="margin-top:-8px">Installez-vous confortablement. ${TTS?'Les guides sont lus à voix haute et le texte s\'affiche en même temps.':'Le texte défile à votre rythme.'}</p>
+  ${['respiration','scan','relax','yoga','lieu','reveil'].map(guideRow).join('')}`;
+
+let playTok=0;
+function stopGuide(){playTok++;try{TTS?.stop()}catch(e){}$$('ol.script li.on').forEach(l=>l.classList.remove('on'));$('#player')?.classList.remove('on')}
+async function playLines(lines,olId){
+  stopGuide();const tok=playTok,ol=olId?$('#'+olId):null,lis=ol?[...ol.children]:[];
+  const pb=$('#player'),pt=$('#plt');pb.classList.add('on');
+  for(let i=0;i<lines.length;i++){
+    if(tok!==playTok)return;
+    pt.textContent=lines[i].t;
+    lis.forEach(l=>l.classList.remove('on'));if(lis[i])lis[i].classList.add('on');
+    if(TTS){try{await TTS.speak(lines[i].t,{language:'fr',rate:.85})}catch(e){if(tok!==playTok||e?.code==='viewer_stopped'){if(tok===playTok)stopGuide();return}if(e?.code==='not_granted'){TTS=null;document.body.classList.remove('has-tts')}await wait(1500+lines[i].t.length*60)}}
+    else await wait(1500+lines[i].t.length*60);
+    if(tok!==playTok)return;
+    await wait(lines[i].p*1000);
+  }
+  if(tok===playTok)stopGuide();
+}
+function playGuide(id){const g=GUIDES[id];if(g)playLines(g.lines,'g-'+id)}
+function exLines(x){return [L(x.n+'.',2),...x.s.map(t=>L(t,7))]}
+
+const guideCard=guideRow;
+/* ---------- routines ---------- */
+let RT=new Date().getHours()<15?'matin':'soir';
+V.routines=()=>{
+  const d=S.days[today()]||{},e=energy(d),m=pickMeals(e);
+  const g=d.grat||['','',''];
+  const tab=`<div class="tabs"><button class="chip ${RT==='matin'?'on':''}" data-act="rt" data-v="matin">Routine du matin</button><button class="chip ${RT==='soir'?'on':''}" data-act="rt" data-v="soir">Routine du coucher</button></div>`;
+  if(RT==='matin')return `${tab}<h2>Bien commencer la journée</h2>
+  <div class="grid">
+    <div class="card"><span class="tag">1</span><h3 style="margin-top:6px">Comment avez-vous dormi ?</h3><p>On en parle ensemble : qualité, durée, réveils. C'est le début de votre bilan du jour.</p>${d.sleepQ!=null?`<p><b>Déjà noté :</b> ${SQ[d.sleepQ/2.5]}, ${d.sleepH??'?'} h, réveils : ${['aucun','1 ou 2','3 ou plus'][[0,1.5,3].indexOf(d.wakes)]??'?'}.</p>`:''}<a class="btn sm primary" href="#bilan">${d.sleepQ!=null?'Revoir mon bilan':'Discuter de ma nuit'}</a></div>
+  </div>
+  <div style="margin-top:14px"><span class="tag">2</span> ${guideCard('reveil')}</div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><span class="tag">3</span><h3 style="margin-top:6px">Mon objectif du jour</h3><p class="small">Un seul objectif, réaliste et à votre mesure. Dites-le à voix haute ou écrivez-le.</p><div class="row" style="flex-wrap:nowrap"><textarea id="obj" data-bind="objective" placeholder="Par exemple : marcher 10 minutes après le déjeuner">${esc(d.objective||'')}</textarea><button class="btn mic" data-act="mic" data-t="obj" aria-label="Dicter mon objectif">${MIC}</button></div><p class="small mute">Enregistré automatiquement.</p></div>
+  <div class="card"><span class="tag">4</span><h3 style="margin-top:6px">Petit-déjeuner</h3><p>Suggestion selon votre énergie${e!=null?` (${e}/10)`:''} : <b>${esc(m.p.t)}</b> — ${esc(m.p.d)} (${m.p.m} min).</p><p class="small mute">Autres idées : ${PDJ.filter(x=>x!==m.p).map(x=>esc(x.t)).join(' · ')}</p><label class="f"><span>Ce que j'ai mangé</span><input data-bind="meals.pdj" value="${esc(d.meals?.pdj||'')}" placeholder="Noter mon petit-déjeuner"></label></div></div>`;
+  return `${tab}<h2>Déposer la journée</h2>
+  <div class="grid">
+    <div class="card"><span class="tag">1</span><h3 style="margin-top:6px">Trois gratitudes</h3><p class="small">Trois choses, même minuscules, qui ont fait du bien aujourd'hui.</p>${[0,1,2].map(i=>`<div class="f"><input data-bind="grat.${i}" value="${esc(g[i]||'')}" placeholder="${['Un rayon de soleil sur le balcon','Un message d\'une amie','J\'ai fait ma marche malgré la fatigue'][i]}"></div>`).join('')}</div>
+    <div class="card"><span class="tag">2</span><h3 style="margin-top:6px">Poser mes tracas</h3><p class="small">Écrivez ou dites ce qui vous préoccupe. Une fois posé ici, vous n'avez plus besoin de le garder en tête cette nuit.</p><div class="row" style="flex-wrap:nowrap"><textarea id="worry" data-bind="worries" placeholder="Ce qui me tracasse ce soir…">${esc(d.worries||'')}</textarea><button class="btn mic" data-act="mic" data-t="worry" aria-label="Dicter">${MIC}</button></div><button class="btn sm plum" data-act="closeworry" style="margin-top:8px">Je dépose et je referme le carnet</button></div>
+  </div>
+  <div style="margin-top:14px"><span class="tag">3</span> ${guideCard('scan')}</div>
+  <div class="card" style="margin-top:14px"><h3>Pour un sommeil plus réparateur</h3><ul><li>Horaires de coucher et de lever réguliers, même le week-end.</li><li>Écrans éteints 30 à 60 minutes avant le coucher ; lumière douce.</li><li>Chambre fraîche, calme ; bouillotte ou couverture lestée si le froid réveille la douleur.</li><li>Pas de café ni d'alcool en fin de journée ; dîner léger.</li><li>Si vous ne dormez pas après 20 minutes, levez-vous pour une activité calme, puis revenez.</li></ul></div>`;
+};
+
+/* ---------- repas ---------- */
+function pickMeals(e){const lowE=e!=null&&e<=4;const dn=new Date().getDate();const p=(lowE?PDJ.filter(x=>x.m<=5):PDJ);const r=(lowE?REPAS.filter(x=>x.m<=10):REPAS);return {p:p[dn%p.length],r:r[dn%r.length]}}
+let MEALAI=null;
+V.alimentation=()=>{
+  const d=S.days[today()]||{},e=energy(d),ml=d.meals||{},fl=d.mealFeel||{};
+  const low=e!=null&&e<=4;
+  const SL=[['pdj','Petit-déjeuner'],['dej','Déjeuner'],['col','Collation'],['din','Dîner']];
+  return `<h1>${low?'Repas simples pour une journée à petite énergie':'Mes repas du jour'}</h1>
+  <p>Noter ce que vous mangez et comment vous vous sentez après permet de repérer des liens avec la fatigue ou les troubles digestifs. Selon la HAS, les régimes restrictifs (sans gluten, sans lactose…) et les compléments alimentaires n'ont pas d'intérêt démontré dans la fibromyalgie, sauf carence avérée : visez une alimentation variée et équilibrée, de type méditerranéen.</p>
+  <div class="grid">${SL.map(([k,n])=>`<div class="card"><h3>${n}</h3><input data-bind="meals.${k}" value="${esc(ml[k]||'')}" placeholder="Ce que j'ai mangé"><div class="row" style="margin-top:8px">${['Bien','Lourd','Fatigue','Inconfort digestif'].map(f=>`<button class="chip ${fl[k]===f?'on':''}" data-act="feel" data-k="${k}" data-v="${f}">${f}</button>`).join('')}</div></div>`).join('')}</div>
+  <h2 class="sec">Idées adaptées à votre énergie${e!=null?` (${e}/10)`:''}</h2>
+  <div class="grid">${(low?REPAS.filter(x=>x.m<=10):REPAS).map(x=>`<div class="card"><h3>${esc(x.t)}</h3><p class="small">${esc(x.d)}</p><span class="tag">${x.m} min</span></div>`).join('')}</div>
+  <div class="card ai-block" style="margin-top:14px"><h3>Propositions personnalisées</h3><p class="small">Repas pensés pour votre profil, vos symptômes et votre énergie d'aujourd'hui.</p><button class="btn primary" data-act="mealai">Me proposer des repas</button><div id="mealai">${MEALAI||''}</div></div>`;
+};
+
+/* ---------- agenda ---------- */
+V.agenda=()=>{
+  const up=upcoming(),k=today();
+  const past=Object.entries(S.rdv).map(([id,r])=>({id,...r})).filter(r=>r.date<k).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+  const row=r=>`<div class="card"><div class="row" style="justify-content:space-between"><div><b>${fmtD(r.date,{weekday:'long',day:'numeric',month:'long'})}${r.time?' à '+esc(r.time):''}</b><br>${esc(r.who)}${r.why?' — '+esc(r.why):''}${r.place?`<br><span class="small mute">${esc(r.place)}</span>`:''}</div><div class="row"><button class="btn sm plum" data-act="prep" data-id="${r.id}">Préparer</button><button class="btn sm" data-act="delrdv" data-id="${r.id}">Supprimer</button></div></div><div id="prep-${r.id}"></div></div>`;
+  return `  <form class="card" id="rdvf"><h3>Nouveau rendez-vous</h3><div class="f2"><label class="f"><span>Date</span><input type="date" name="date" required value="${k}"></label><label class="f"><span>Heure</span><input type="time" name="time"></label><label class="f"><span>Avec</span><input name="who" required placeholder="Dr Martin, kinésithérapeute…"></label><label class="f"><span>Motif</span><input name="why" placeholder="Suivi, séance APA…"></label><label class="f"><span>Lieu</span><input name="place"></label></div><button class="btn primary">Ajouter</button></form>
+  <h2 class="sec">À venir</h2><div class="grid">${up.map(row).join('')||'<p class="mute">Aucun rendez-vous à venir.</p>'}</div>
+  ${past.length?`<h2 class="sec">Passés</h2><div class="grid">${past.map(row).join('')}</div>`:''}
+  <p class="small mute" style="margin-top:14px">« Préparer » rédige une synthèse de vos 30 derniers jours à montrer ou envoyer à votre soignant.</p>`;
+};
+function synth(n=30){
+  const k=today(),keys=Array.from({length:n},(_,i)=>addDays(k,i-n+1)),E=entries(keys,S.days).filter(d=>d.pain!=null),p=S.profile||{};
+  if(!E.length)return 'Pas encore de bilan enregistré sur cette période.';
+  const st=f=>{const v=E.map(d=>d[f]).filter(x=>x!=null);return v.length?`${r1(avg(v))} (min ${Math.min(...v)}, max ${Math.max(...v)})`:'–'};
+  const h=Math.floor(E.length/2),tr=avg(E.slice(h).map(d=>d.pain))-avg(E.slice(0,h).map(d=>d.pain));
+  const zc={};E.forEach(d=>(d.zones||[]).forEach(z=>zc[z]=(zc[z]||0)+1));
+  const zs=Object.entries(zc).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([z,c])=>`${ZONES[z]||'diffuse'} (${c} j)`).join(', ');
+  const meds=E.filter(d=>d.meds);const obs=meds.length?Math.round(meds.filter(d=>d.meds==='Oui').length/meds.length*100)+' %':'–';
+  const notes=E.filter(d=>d.note).slice(-5).map(d=>`- ${fmtD(d.k,{day:'numeric',month:'short'})} : ${d.note}`).join('\n');
+  return `Synthèse FibroCompagnon — ${p.prenom||''}${p.age?', '+p.age+' ans':''}
+Période : ${fmtD(keys[0],{day:'numeric',month:'long'})} au ${fmtD(k,{day:'numeric',month:'long'})} — ${E.length} bilans
+
+Douleur (0-10) : ${st('pain')}${isNaN(tr)?'':` — tendance ${tr<=-.5?'à la baisse':tr>=.5?'à la hausse':'stable'} (${tr>0?'+':''}${r1(tr)})`}
+Fatigue (0-10) : ${st('fatigue')}
+Qualité du sommeil (0-10) : ${st('sleepQ')} — durée moyenne ${r1(avg(E.map(d=>d.sleepH)))} h
+Humeur (1-5) : ${st('mood')}
+Zones les plus fréquentes : ${zs||'–'}
+Prise du traitement comme prévu : ${obs}
+Traitements et accompagnements : ${(p.traitements||[]).filter(t=>t.nom).map(t=>`${t.nom}${t.dose?' '+t.dose:''}${t.debut?' (depuis '+t.debut+')':''}`).join('; ')||'–'}
+${notes?'\nFaits notés :\n'+notes:''}
+
+Questions à poser :
+- `;
+}
+
+/* ---------- suivi ---------- */
+let PER=30,SER={pain:1,fatigue:1,sleepQ:1,mood:0};
+const SERN={pain:['Douleur','#f2613f'],fatigue:['Fatigue','#8a6bd1'],sleepQ:['Sommeil','#1f8f8c'],mood:['Humeur','#c99100']};
+function demo(){
+  const out={},k=today();let s=11;const rnd=()=>(s=(s*9301+49297)%233280)/233280;
+  for(let i=0;i<45;i++){const kk=addDays(k,i-44),aft=i>=30,b=aft?(i-30)*.09:0;
+    const sl=clamp(Math.round((5+rnd()*5-2.5+b*2)/2.5)*2.5,0,10);
+    const pain=clamp(Math.round(6.4-b*1.6+(rnd()-.5)*2.6-(sl-5)*.25),1,10);
+    out[kk]={pain,fatigue:clamp(Math.round(pain+(rnd()-.4)*2.5),0,10),sleepQ:sl,sleepH:[5,6,6,7,8][Math.floor(rnd()*5)],mood:clamp(Math.round(5.6-pain/2+(rnd()-.5)*1.5),1,5),act:Math.floor(rnd()*(aft?4:2.4)),meds:rnd()>.2?'Oui':'Non',zones:['nuque','epaules','basdos','hanches'].filter(()=>rnd()>.45),done:aft&&rnd()>.3?['x']:[]}}
+  return {days:out,tr:[{nom:'Activité physique adaptée (marche 3 fois par semaine)',type:'Activité physique adaptée',debut:addDays(k,-14)}]};
+}
+function dataset(){
+  const real=Object.values(S.days).filter(d=>d.pain!=null).length;
+  if(real>=3)return {days:S.days,tr:(S.profile?.traitements||[]).filter(t=>t.debut&&t.nom),demo:false};
+  return {...demo(),demo:true};
+}
+function grp(E,cond,f='pain'){const A=E.filter(cond).map(d=>d[f]),B=E.filter(d=>!cond(d)).map(d=>d[f]);return{a:avg(A),b:avg(B),na:A.filter(v=>v!=null).length,nb:B.filter(v=>v!=null).length}}
+function pair(lab1,lab2,g,good){
+  if(g.na<3||g.nb<3)return `<p class="small mute">Pas encore assez de données (au moins 3 jours dans chaque situation).</p>`;
+  const b=(l,v,c)=>`<div class="bar"><span style="background:none;height:auto">${l}</span><span style="width:${v*10}%;background:${c}"></span><b>${r1(v)}</b></div>`;
+  const diff=g.b-g.a;
+  return b(lab1,g.a,'#1f8f8c')+b(lab2,g.b,'#f2613f')+`<p class="small">${Math.abs(diff)<.5?'Pas de différence nette pour l\'instant.':diff>0?good:'Ici, l\'écart va dans l\'autre sens : à surveiller et à discuter avec votre soignant.'}</p>`;
+}
+let AIAN=null;
+V.suivi=()=>{
+  const D=dataset(),k=today(),keys=Array.from({length:PER},(_,i)=>addDays(k,i-PER+1)),prev=Array.from({length:PER},(_,i)=>addDays(k,i-2*PER+1));
+  const E=entries(keys,D.days),P=entries(prev,D.days),EV=E.filter(d=>d.pain!=null);
+  const h=Math.floor(EV.length/2),tr=EV.length>=4?avg(EV.slice(h).map(d=>d.pain))-avg(EV.slice(0,h).map(d=>d.pain)):null;
+  const title=tr==null?'Votre suivi se construit jour après jour':tr<=-.5?`Votre douleur a baissé de ${r1(-tr)} point${-tr>=2?'s':''} sur la période`:tr>=.5?`Votre douleur a augmenté de ${r1(tr)} point${tr>=2?'s':''} sur la période`:'Votre douleur est stable sur la période';
+  const kp=[['pain','Douleur moyenne','/10',1],['fatigue','Fatigue moyenne','/10',1],['sleepQ','Sommeil (qualité)','/10',-1],['mood','Humeur','/5',-1]].map(([f,n,u,dir])=>{const a=avg(E.map(d=>d[f])),b=avg(P.map(d=>d[f]));const dd=a!=null&&b!=null?a-b:null;const better=dd!=null&&dd*dir<0;return `<div class="card"><span class="small mute">${n}</span><b>${r1(a)}<span class="small mute">${u}</span></b><span class="small" style="color:${dd==null||Math.abs(dd)<.1?'var(--mute)':better?'var(--teal)':'var(--coral2)'}">${dd==null?'pas de période précédente':(dd>0?'+':'')+r1(dd)+' vs période précédente'}</span></div>`}).join('');
+  const all=Object.entries(D.days).map(([kk,v])=>({k:kk,...v})).filter(d=>d.pain!=null);
+  const nextPain=d=>D.days[addDays(d.k,1)]?.pain;
+  const allN=all.map(d=>({...d,np:nextPain(d)})).filter(d=>d.np!=null);
+  const trt=D.tr.map(t=>{const B=entries(Array.from({length:21},(_,i)=>addDays(t.debut,i-21)),D.days).filter(d=>d.pain!=null),A=entries(Array.from({length:21},(_,i)=>addDays(t.debut,i+1)),D.days).filter(d=>d.pain!=null);
+    if(B.length<3||A.length<3)return `<div class="card"><h3>${esc(t.nom)}</h3><p class="small mute">Débuté le ${esc(t.debut)}. Il faut au moins 3 bilans avant et 3 après le début pour comparer.</p></div>`;
+    const rows=[['pain','Douleur'],['fatigue','Fatigue'],['sleepQ','Sommeil']].map(([f,n])=>{const b=avg(B.map(d=>d[f])),a=avg(A.map(d=>d[f]));return `<div class="bar"><span style="background:none;height:auto">${n} avant</span><span style="width:${(b||0)*10}%;background:var(--line)"></span><b>${r1(b)}</b></div><div class="bar"><span style="background:none;height:auto">${n} après</span><span style="width:${(a||0)*10}%;background:${f==='sleepQ'?'#1f8f8c':'#f2613f'}"></span><b>${r1(a)}</b></div>`}).join('');
+    const dp=avg(A.map(d=>d.pain))-avg(B.map(d=>d.pain));
+    return `<div class="card"><h3>${esc(t.nom)}</h3><p class="small mute">3 semaines avant / après le ${fmtD(t.debut,{day:'numeric',month:'long'})} · ${B.length} et ${A.length} bilans</p>${rows}<p class="small"><b>${dp<=-.5?`Douleur en baisse de ${r1(-dp)} point depuis le début.`:dp>=.5?`Douleur en hausse de ${r1(dp)} point : à discuter avec votre médecin.`:'Pas de changement net de la douleur pour l\'instant.'}</b> Un lien dans le temps n'est pas une preuve : d'autres facteurs comptent.</p></div>`}).join('');
+  return `${D.demo?'<p class="demo">Données d\'exemple — vos propres courbes remplaceront celles-ci après 3 bilans.</p>':''}
+  <h1>${title}</h1>
+  <div class="row" style="margin-bottom:14px">${[14,30,90].map(n=>`<button class="chip ${PER===n?'on':''}" data-act="per" data-v="${n}">${n} jours</button>`).join('')}</div>
+  <div class="kpi">${kp}</div>
+  <div class="card" style="margin-top:14px"><div class="row" style="margin-bottom:6px">${Object.entries(SERN).map(([f,[n,c]])=>`<button class="chip ${SER[f]?'on':''}" data-act="ser" data-f="${f}" style="${SER[f]?`background:${c};border-color:${c}`:`border-color:${c}`}">${n}</button>`).join('')}</div><svg id="chart" role="img" aria-label="Évolution sur ${PER} jours"></svg><p class="small mute">Échelle 0 à 10 (humeur ramenée sur 10). Les traits verticaux marquent le début d'un traitement.</p></div>
+  <h2 class="sec">Effet des traitements</h2>
+  <div class="grid">${trt||'<p class="mute">Ajoutez vos traitements avec leur date de début dans votre <a href="#profil">profil</a> pour comparer avant / après.</p>'}</div>
+  <h2 class="sec">Ce qui semble influencer votre douleur</h2>
+  <div class="grid">
+   <div class="card"><h3>Le sommeil</h3>${pair('Nuit correcte ou bonne','Mauvaise nuit',grp(all,d=>d.sleepQ>=5),'Après une nuit correcte, votre douleur est en moyenne plus basse : le sommeil est un levier important pour vous.')}</div>
+   <div class="card"><h3>Bouger la veille</h3>${pair('Un peu ou modérément','Pas du tout',grp(all.filter(d=>d.act!=null&&d.act<3),d=>d.act>=1),'Les jours qui suivent une activité modérée, la douleur est plus basse : continuez à bouger un peu, régulièrement.')}</div>
+   <div class="card"><h3>Exercices faits</h3>${pair('Le lendemain d\'exercices','Sans exercices',{...grp(allN,d=>d.done?.length>0,'np')},'Le lendemain d\'une séance, votre douleur est plus basse en moyenne.')}</div>
+   ${D.demo||hasMeds()?`<div class="card"><h3>Prise du traitement</h3>${pair('Pris comme prévu','Non ou partiellement',grp(all.filter(d=>d.meds),d=>d.meds==='Oui'),'Quand le traitement est pris comme prévu, la douleur est plus basse en moyenne.')}</div>`:''}
+  </div>
+  <div class="card ai-block" style="margin-top:14px"><h3>Analyse approfondie</h3><p class="small">Une lecture de vos données sur 60 jours : tendances, liens possibles, points à aborder avec votre médecin.</p><button class="btn primary" data-act="analyse">Analyser mes données</button><div id="aian">${AIAN||''}</div></div>`;
+};
+function drawChart(){
+  const svg=$('#chart');if(!svg)return;
+  const D=dataset(),W=svg.clientWidth||600,H=260,pl=28,pr=10,pt=12,pb=26,k=today();
+  const keys=Array.from({length:PER},(_,i)=>addDays(k,i-PER+1));
+  const x=i=>pl+(PER<2?0:i*(W-pl-pr)/(PER-1)),y=v=>pt+(10-v)*(H-pt-pb)/10;
+  let g='';
+  [0,5,10].forEach(v=>g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`);
+  const step=Math.ceil(PER/Math.max(2,Math.floor(W/80)));
+  keys.forEach((kk,i)=>{if(i%step===0||i===PER-1)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="${i===0?'start':i===PER-1?'end':'middle'}" font-size="11" fill="var(--mute)">${fmtD(kk,{day:'numeric',month:'numeric'})}</text>`});
+  D.tr.forEach(t=>{const i=keys.indexOf(t.debut);if(i>=0)g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${pt}" y2="${H-pb}" stroke="var(--plum2)" stroke-dasharray="4 4"/><text x="${x(i)+4}" y="${pt+10}" font-size="11" fill="var(--plum2)">${esc(t.nom.slice(0,22))}</text>`});
+  for(const [f,[,c]] of Object.entries(SERN)){if(!SER[f])continue;let p='',prev=false;
+    keys.forEach((kk,i)=>{let v=D.days[kk]?.[f];if(v==null){prev=false;return}if(f==='mood')v=(v-1)*2.5;p+=(prev?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)+' ';prev=true;g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${PER>45?1.6:2.6}" fill="${c}"/>`});
+    g+=`<path d="${p}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>`}
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+}
+const ro=new ResizeObserver(()=>{if(VIEW==='suivi')drawChart()});ro.observe(main);
+
+/* ---------- profil ---------- */
+let PF=null;
+function pfDraft(){if(!PF)PF={step:0,d:JSON.parse(JSON.stringify(S.profile||{symptomes:[],besoins:[],traitements:[]}))};return PF}
+function pfRead(){
+  const d=PF.d;
+  $$('#pf [name]').forEach(i=>d[i.name]=i.type==='number'?(i.value===''?'':+i.value):i.value);
+  const rows=$$('#pf .trow');if(rows.length||PF.step===3)d.traitements=rows.map(r=>{const o={};r.querySelectorAll('[data-f]').forEach(i=>o[i.dataset.f]=i.value);return o});
+}
+const PSTEPS=['Faisons connaissance','Votre quotidien','Vos symptômes','Historique et traitements','Vos besoins'];
+V.profil=()=>{
+  const P=pfDraft(),d=P.d,s=P.step,first=!S.profile;
+  const inp=(n,l,t='text',x='')=>`<label class="f"><span>${l}</span><input name="${n}" type="${t}" value="${esc(d[n]??'')}" ${x}></label>`;
+  const sel=(n,l,o)=>`<label class="f"><span>${l}</span><select name="${n}"><option value="">—</option>${o.map(v=>`<option ${d[n]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
+  const chips=(f,o)=>`<div class="row">${o.map(v=>`<button type="button" class="chip ${(d[f]||[]).includes(v)?'on':''}" data-act="tog" data-f="${f}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+  const imc=d.poids&&d.taille?r1(d.poids/((d.taille/100)**2)):null;
+  let body='';
+  if(s===0)body=`<div class="f2">${inp('prenom','Prénom')}${inp('age','Âge','number','min="12" max="110"')}${sel('sexe','Sexe',['Femme','Homme','Autre'])}${inp('poids','Poids (kg)','number','min="25" max="250" step="0.1"')}${inp('taille','Taille (cm)','number','min="100" max="230"')}</div>${imc?`<p class="small mute">IMC : ${imc}</p>`:''}`;
+  if(s===1)body=`<div class="f2">${inp('heures','Heures d\'activité par jour (travail, tâches, déplacements)','number','min="0" max="20" step="0.5"')}${sel('activite','Situation',['Travail assis','Travail debout ou physique','Temps partiel thérapeutique','En arrêt de travail','Au foyer','Étudiant(e)','Retraité(e)'])}${inp('sommeil','Heures de sommeil habituelles','number','min="2" max="14" step="0.5"')}${sel('sport','Activité physique actuelle',['Aucune','Occasionnelle','1 à 2 fois par semaine','3 fois ou plus par semaine'])}</div>`;
+  if(s===2)body=`<p>Quels symptômes vivez-vous régulièrement ?</p>${chips('symptomes',SYMPT)}<div class="f2" style="margin-top:14px">${inp('depuis','Depuis quelle année ?','number','min="1950" max="2030"')}${sel('diag','Diagnostic de fibromyalgie',['Posé par un médecin','En cours d\'exploration','Pas encore'])}</div>`;
+  if(s===3)body=`<label class="f"><span>Antécédents médicaux, autres maladies, opérations</span><textarea name="histo">${esc(d.histo||'')}</textarea></label>
+   <h3>Traitements et accompagnements</h3><p class="small mute">Médicaments, mais aussi activité physique adaptée, kiné, psychothérapie… La date de début permet de mesurer leur effet dans le suivi.</p>
+   ${(d.traitements||[]).map((t,i)=>`<div class="trow"><label class="f"><span>Nom</span><input data-f="nom" value="${esc(t.nom||'')}"></label><label class="f"><span>Type</span><select data-f="type">${TTYPES.map(v=>`<option ${t.type===v?'selected':''}>${v}</option>`).join('')}</select></label><label class="f"><span>Dose ou fréquence</span><input data-f="dose" value="${esc(t.dose||'')}"></label><label class="f"><span>Début</span><input type="date" data-f="debut" value="${esc(t.debut||'')}"></label><button type="button" class="btn sm" data-act="deltr" data-i="${i}">Retirer</button></div>`).join('')}
+   <button type="button" class="btn sm plum" data-act="addtr">Ajouter un traitement</button>`;
+  if(s===4)body=`<p>De quoi avez-vous le plus besoin ?</p>${chips('besoins',NEEDS)}<label class="f" style="margin-top:14px"><span>Autre chose d'important pour vous ?</span><textarea name="besoinsLibre">${esc(d.besoinsLibre||'')}</textarea></label><p class="small mute">${DB?'Vos données sont enregistrées sur votre compte, dans un espace privé que vous seul'+adj('','e')+' pouvez lire.':'Vos données restent sur cet appareil.'}</p>`;
+  return `${first?`<section class="hero" style="grid-template-columns:1fr"><div><p class="kicker">Bienvenue</p><h1>Je suis FibroCompagnon</h1><p>Chaque jour, je prendrai de vos nouvelles, une question à la fois, et je vous proposerai des activités adaptées à votre douleur et à votre énergie. Pour commencer, faisons connaissance.</p></div></section>`:''}
+  <form class="card" id="pf"><div class="steps">${PSTEPS.map((_,i)=>`<i class="${i<=s?'on':''}"></i>`).join('')}</div><p class="small mute">Étape ${s+1} sur 5</p><h2>${PSTEPS[s]}</h2>${body}
+  <div class="row" style="margin-top:18px;justify-content:space-between">${s?'<button type="button" class="btn" data-act="pfb">Retour</button>':'<span></span>'}<div class="row">${!first&&s<4?'<button type="button" class="btn" data-act="pfsave">Enregistrer</button>':''}<button type="button" class="btn primary" data-act="${s<4?'pfn':'pfsave'}">${s<4?'Suivant':first?'Commencer':'Enregistrer'}</button></div></div></form>`;
+};
+
+/* ---------- actions ---------- */
+const ACT={
+  quickpain(){const v=+$('#qp').value,d=day(),n=new Date();(d.quick=d.quick||[]).push({h:pad(n.getHours())+':'+pad(n.getMinutes()),v});saveDay();render()},
+  ans(b){VOICE_MODE=false;const s=FLOW[CH.i];if(!s)return;const i=+b.dataset.v;if(s.type==='scale')answer(i,String(i));else if(s.k==='note')answer('',s.opts[i]);else answer(s.vals?s.vals[i]:s.opts[i],s.opts[i])},
+  zone(b){const z=b.dataset.z,i=CH.sel.indexOf(z);if(i>=0)CH.sel.splice(i,1);else CH.sel.push(z);b.classList.toggle('on',CH.sel.includes(z));const bm=$('#bodymsg');if(bm)bm.innerHTML=`<div class="card" style="max-width:300px">${bodySVG(CH.sel,true,day().pain)}</div>`},
+  zok(){answer([...CH.sel],CH.sel.length?CH.sel.map(z=>ZONES[z]||'Partout').join(', '):'Aucune zone')},
+  redo(){const d=day();delete d.eval;saveDay();$('#log').innerHTML='';startChat()},
+  say(b){freeChat(b.dataset.t)},
+  done(b){const d=day(),id=b.dataset.id;d.done=d.done||[];if(!d.done.includes(id))d.done.push(id);else d.done=d.done.filter(x=>x!==id);saveDay();const op=b.closest('details')?.open;render()},
+  exf(b){EXF=b.dataset.z;render()},
+  play(b){playGuide(b.dataset.g)},
+  stop(){stopGuide()},
+  rt(b){RT=b.dataset.v;stopGuide();render()},
+  closeworry(){const d=day();if(!d.worries)return;saveDay();const ta=$('#worry');ta.value='';ta.placeholder='Déposé. Vous pouvez le relire demain, ou pas.';d.worriesClosed=true},
+  feel(b){const d=day();d.mealFeel=d.mealFeel||{};d.mealFeel[b.dataset.k]=d.mealFeel[b.dataset.k]===b.dataset.v?null:b.dataset.v;saveDay();render()},
+  async mealai(b){if(!AI)return;b.disabled=true;const box=$('#mealai');box.innerHTML='<p class="dots">Je prépare des idées</p>';
+    try{const r=await AI.json(`${GUIDE_IA}\n\n${ctx(5)}\n\nPropose 4 idées de repas pour aujourd'hui (petit-déjeuner, déjeuner, collation, dîner), simples à préparer vu l'énergie du jour (${energy(day())??'inconnue'}/10), équilibrées de type méditerranéen, sans régime restrictif, en tenant compte des symptômes digestifs éventuels et des repas déjà notés. JSON uniquement : {"repas":[{"moment":"...","titre":"...","ingredients":"...","prep_min":nombre,"pourquoi":"une phrase"}],"astuce":"une astuce pour cuisiner en économisant son énergie"}`);
+      MEALAI=`<div class="grid" style="margin-top:12px">${(r.repas||[]).map(m=>`<div class="card"><span class="tag">${esc(m.moment)}</span><h3 style="margin-top:6px">${esc(m.titre)}</h3><p class="small">${esc(m.ingredients)}</p><p class="small mute">${esc(m.pourquoi)}</p><span class="tag">${esc(m.prep_min)} min</span></div>`).join('')}</div>${r.astuce?`<p style="margin-top:10px"><b>Astuce :</b> ${esc(r.astuce)}</p>`:''}`;box.innerHTML=MEALAI}
+    catch(e){aiErr(e);box.innerHTML='<p class="mute">Impossible de générer des idées pour le moment.</p>'}b.disabled=false},
+  delrdv(b){delete S.rdv[b.dataset.id];saveRdv(b.dataset.id);render()},
+  async prep(b){const id=b.dataset.id,box=$('#prep-'+id),txt=synth(30);
+    box.innerHTML=`<pre id="pt-${id}">${esc(txt)}</pre><div class="row"><button class="btn sm" data-act="copy" data-id="pt-${id}">Copier</button><button class="btn sm ai-only" data-act="prepai" data-id="${id}">Rédiger les questions avec l'IA</button></div>`},
+  async prepai(b){if(!AI)return;const id=b.dataset.id,pre=$('#pt-'+id),r=S.rdv[id];b.disabled=true;b.textContent='Rédaction…';
+    try{const o=await AI(`${GUIDE_IA}\n\nVoici la synthèse d'une personne avant un rendez-vous avec ${r.who} (${r.why||'suivi'}) :\n${synth(30)}\n\n${ctx(30)}\n\nRédige 3 à 5 questions courtes et concrètes que la personne pourrait poser à ce soignant, à la première personne, une par ligne commençant par "- ". Rien d'autre.`,{cache:false});pre.textContent=synth(30).replace(/- $/,'')+o.text.trim()}catch(e){aiErr(e)}b.disabled=false;b.textContent='Rédiger les questions avec l\'IA'},
+  copy(b){const t=$('#'+b.dataset.id)?.textContent||'';navigator.clipboard.writeText(t).then(()=>{b.textContent='Copié'},()=>{b.textContent='Sélectionnez le texte pour copier'})},
+  per(b){PER=+b.dataset.v;render()},
+  ser(b){SER[b.dataset.f]=!SER[b.dataset.f];render()},
+  async analyse(b){if(!AI)return;b.disabled=true;const box=$('#aian');box.innerHTML='<p class="dots">Analyse de vos données</p>';
+    const D=dataset();const lines=Object.entries(D.days).sort().slice(-60).map(([k,d])=>`${k}: douleur ${d.pain}, fatigue ${d.fatigue}, sommeil ${d.sleepQ}/10 ${d.sleepH??''}h, humeur ${d.mood}/5, activité veille ${d.act}, traitement ${d.meds||'-'}, exercices ${d.done?.length||0}`).join('\n');
+    try{const r=await AI.json(`${GUIDE_IA}\n\nProfil et traitements :\n${ctx(0)}\nDébuts de traitements : ${D.tr.map(t=>t.nom+' le '+t.debut).join('; ')||'aucun'}\n${D.demo?'(Données d\'exemple)\n':''}Données quotidiennes :\n${lines}\n\nAnalyse ces données avec prudence (corrélation n'est pas causalité, pas de diagnostic, jamais de conseil de modification de traitement). JSON uniquement : {"constats":["3 à 5 constats chiffrés"],"pistes":["2 à 4 actions concrètes non médicamenteuses"],"a_discuter":["2 ou 3 points à aborder avec le médecin"]}`,{modelTier:'complex'});
+      const ul=(t,a)=>a?.length?`<h3 style="margin-top:12px">${t}</h3><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+      AIAN=ul('Ce que montrent vos données',r.constats)+ul('Pistes pour les prochains jours',r.pistes)+ul('À aborder avec votre médecin',r.a_discuter);box.innerHTML=AIAN}
+    catch(e){aiErr(e);box.innerHTML='<p class="mute">L\'analyse n\'a pas pu être faite pour le moment.</p>'}b.disabled=false},
+  tog(b){pfRead();const f=b.dataset.f,v=b.dataset.v,a=PF.d[f]=PF.d[f]||[];const i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);b.classList.toggle('on')},
+  addtr(){pfRead();(PF.d.traitements=PF.d.traitements||[]).push({type:'Médicament'});render()},
+  deltr(b){pfRead();PF.d.traitements.splice(+b.dataset.i,1);render()},
+  pfn(){pfRead();if(PF.step===0&&!PF.d.prenom){$('#pf [name=prenom]').focus();return}PF.step++;render();scrollTo(0,0)},
+  pfb(){pfRead();PF.step--;render()},
+  pfsave(){pfRead();const first=!S.profile;PF.d.traitements=(PF.d.traitements||[]).filter(t=>t.nom);S.profile=PF.d;saveProfile();PF=null;location.hash=first?'#accueil':'#accueil';if(!first||location.hash==='#accueil')route()},
+  mic(b){if(!DICT)return;if(DICT_ON){DICT.stop().catch(()=>{});return}DICT_T=$('#'+b.dataset.t);DICT.start().catch(e=>{if(e?.code==='not_granted'){DICT=null;document.body.classList.remove('has-mic')}})}
+};
+Object.assign(ACT,{
+  quickpain(){const v=+$('#qp').value,d=day(),n=new Date(),note=($('#pnote')?.value||'').trim();(d.quick=d.quick||[]).push({h:pad(n.getHours())+':'+pad(n.getMinutes()),v,zones:[...(PZ||[])],note});if(d.pain==null){d.pain=v;d.zones=[...(PZ||[])]}saveDay();PZ=null;const rf=redFlag(note);render();if(rf){const c=document.createElement('p');c.className='card msg alert';c.style.maxWidth='100%';c.style.marginTop='12px';c.textContent=rf;main.appendChild(c)}else{const c=document.createElement('p');c.className='card';c.style.marginTop='12px';c.textContent=v>=7?'Enregistré. Une douleur forte : pensez à une relaxation ou à une position de repos, et fractionnez vos activités.':'Enregistré.';main.insertBefore(c,main.children[1])}},
+  pz(b){const z=b.dataset.z,i=PZ.indexOf(z);if(i>=0)PZ.splice(i,1);else PZ.push(z);b.classList.toggle('on',PZ.includes(z));$('#pzb').innerHTML=bodySVG(PZ,true,+$('#qp').value)},
+  read(b){READ=!READ;try{localStorage.setItem('fc-read',READ?'1':'0')}catch(e){}b.classList.toggle('off',!READ);b.setAttribute('aria-pressed',READ);if(!READ)TTS?.stop()},
+  playex(b){const x=MOB.find(m=>m.id===b.dataset.id);if(x)playLines(exLines(x))},
+  seance(){const pl=plan(S.days[today()]||{});playLines([L('Bienvenue dans votre séance du jour. Installez-vous confortablement, et respirez calmement.',3),...pl.exos.flatMap(exLines),L('La séance est terminée. Bravo. Prenez un instant pour remercier votre corps.',1)])},
+  voicebilan(){if(!DICT)return;VOICE_PENDING=[];DICT_T='bilan';DICT.start().catch(dictErr);location.hash='#bilan'},
+  mic(b){if(!DICT)return;if(DICT_ON){DICT.stop().catch(()=>{});return}DICT_T=b.dataset.t==='cint'?'bilan':$('#'+b.dataset.t);if(TTS)try{TTS.stop()}catch(e){}DICT.start().catch(dictErr)}
+});
+let DICT_ON=false,DICT_T=null,VOICE_PENDING=null;
+function dictErr(e){DICT_ON=false;micState();if(e?.code==='not_granted'){DICT=null;document.body.classList.remove('has-mic')}else vstat('Le micro n\'a pas démarré','Réessayez ou écrivez votre réponse')}
+function micState(){$$('.mic[data-act=mic],.bigmic').forEach(m=>{if(m.classList.contains('bigmic'))return;m.style.background=DICT_ON?'var(--coral)':'';m.style.color=DICT_ON?'#fff':''});$('#vbar')?.classList.toggle('live',DICT_ON)}
+const norm=t=>t.toLowerCase().replace(/[.,!?;:«»"]/g,' ').replace(/\s+/g,' ').trim();
+const NUMW={zero:0,'zéro':0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10};
+function numIn(t){const m=t.match(/\d+([.,]\d)?/);if(m)return +m[0].replace(',','.');for(const w of norm(t).split(' '))if(w in NUMW)return NUMW[w];return null}
+function parseFree(text){
+  const s=FLOW[CH.i],tl=norm(text);
+  if(s.type==='scale'){const n=numIn(text);return n!=null&&n>=0&&n<=10?[Math.round(n),text]:null}
+  if(s.type==='text'||s.k==='food'){if(s.k==='food'){const i=s.opts.findIndex(o=>tl.includes(norm(o)));return [i>=0?s.opts[i]:text,text]}return [/^(non|rien|c'est tout)/.test(tl)?'':text,text]}
+  if(s.type==='body')return null;
+  let best=-1,bl=0;
+  s.opts.forEach((o,i)=>{const ol=norm(o);if(tl===ol){best=i;bl=1e9}else if(tl.includes(ol)&&ol.length>bl){best=i;bl=ol.length}});
+  if(best<0)best=s.opts.findIndex(o=>norm(o).includes(tl)||norm(o).split(' (')[0]===tl);
+  if(best>=0)return [s.vals?s.vals[best]:s.opts[best],text];
+  if(s.k==='sleepH'){const n=numIn(text);if(n!=null)return [n,text]}
+  if(s.k==='wakes'){const n=numIn(text);if(n!=null)return [n>=3?3:n>=1?1.5:0,text]}
+  return null;
+}
+function submitText(t){
+  if(!t||!CH)return;
+  if(CH.mode==='free')return freeChat(t);
+  const s=FLOW[CH.i];if(!s)return;
+  if(s.type==='body'){const tl=norm(t);const m=Object.entries(ZONES).filter(([,n])=>tl.includes(norm(n).slice(0,5))).map(([id])=>id);if(/partout|diffus|tout le corps/.test(tl))m.push('diffuse');if(/aucun|nulle part|rien/.test(tl)&&!m.length){CH.sel=[];return ACT.zok()}if(!m.length){addMsg('me',t);return bot('Je n\'ai pas reconnu de zone. Dites par exemple « la nuque et le bas du dos », ou touchez la silhouette.')}CH.sel=m;return ACT.zok()}
+  const p=parseFree(t);if(p)answer(p[0],p[1]);else{addMsg('me',t);bot(s.type==='scale'?'Pouvez-vous me donner un chiffre entre 0 et 10 ?':'Je n\'ai pas bien saisi. Vous pouvez reformuler, ou toucher une des réponses.')}
+}
+document.addEventListener('click',e=>{
+  const z=e.target.closest('svg.body .z');
+  if(z&&CH&&VIEW==='bilan'&&FLOW[CH.i]?.type==='body'){const c=$(`#qr [data-z="${z.dataset.z}"]`);if(c)ACT.zone(c);return}
+  if(z&&VIEW==='douleur'){const c=$(`[data-act=pz][data-z="${z.dataset.z}"]`);if(c)ACT.pz(c);return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.tagName==='BUTTON'&&b.type!=='submit')e.preventDefault();
+  ACT[b.dataset.act]?.(b,e);
+});
+main.addEventListener('input',e=>{
+  const el=e.target;if(el.id==='qp'){const q=$('#qpv');q.textContent=el.value;q.style.color=painInk(+el.value);return}
+  const bd=el.dataset.bind;if(!bd)return;const d=day(),[a,c]=bd.split('.');
+  if(c===undefined)d[a]=el.value;else{d[a]=d[a]||(a==='grat'?['','','']:{});d[a][c]=el.value}
+  saveDayLater();
+});
+main.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='cin'){const i=$('#cint'),t=i.value.trim();i.value='';submitText(t)}
+  if(e.target.id==='rdvf'){const f=new FormData(e.target),id=Date.now().toString(36);S.rdv[id]={date:f.get('date'),time:f.get('time'),who:f.get('who'),why:f.get('why'),place:f.get('place')};saveRdv(id);render()}
+});
+window.addEventListener('hashchange',route);
+
+/* ---------- voix : navigateur ---------- */
+function webDictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let rec=null;const fin=[],par=[],st=[];
+  return{
+    start(){return new Promise((res,rej)=>{try{rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+      rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin.forEach(f=>f({text:r[0].transcript}));else it+=r[0].transcript}if(it)par.forEach(f=>f({text:it}))};
+      rec.onstart=()=>{st.forEach(f=>f({state:'listening'}));res()};
+      rec.onend=()=>st.forEach(f=>f({state:'idle',reason:'stopped'}));
+      rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')rej({code:'not_granted'});else if(e.error!=='no-speech'&&e.error!=='aborted')rej({code:e.error})};
+      rec.start()}catch(e){rej(e)}})},
+    stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
+    onFinal(f){fin.push(f)},onPartial(f){par.push(f)},onState(f){st.push(f)}
+  };
+}
+function webTTS(){
+  if(!('speechSynthesis' in window))return null;
+  return{speak(text,o={}){return new Promise((res,rej)=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';u.rate=o.rate||1;const v=speechSynthesis.getVoices().find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;u.onend=()=>res();u.onerror=e=>rej({code:e.error==='interrupted'||e.error==='canceled'?'viewer_stopped':'error'});speechSynthesis.speak(u)})},stop(){speechSynthesis.cancel()}};
+}
+function wireDict(d){
+  DICT=d;document.body.classList.add('has-mic');
+  d.onPartial?.(({text})=>{if(DICT_T==='bilan')vstat('Je vous écoute…','« '+text+' »')});
+  d.onFinal(({text})=>{
+    if(DICT_T==='bilan'){if(VIEW==='bilan'&&CH&&!VOICE_PENDING){VOICE_MODE=true;vstat('Compris','« '+text+' »');submitText(text.trim())}else (VOICE_PENDING=VOICE_PENDING||[]).push(text);return}
+    if(DICT_T&&DICT_T.isConnected){DICT_T.value=(DICT_T.value+' '+text).trim();DICT_T.dispatchEvent(new Event('input',{bubbles:true}))}
+  });
+  d.onState(({state})=>{DICT_ON=state==='listening';micState();if(DICT_T==='bilan'&&DICT_ON)vstat('Je vous écoute…','Parlez maintenant');if(DICT_T==='bilan'&&!DICT_ON&&!VOICE_PENDING)setTimeout(()=>{if(!DICT_ON)vstat('Répondre à voix haute')},1800)});
+}
+function setSync(){}
+const IN_CLAUDE=!!(window.claude&&claude.use);
+{const t=webTTS();if(t){TTS=t;document.body.classList.add('has-tts')}}
+if(!IN_CLAUDE){const d=webDictation();if(d)wireDict(d)}
+if(IN_CLAUDE){
+  claude.use('sample').then(s=>{if(s){AI=s;document.body.classList.add('has-ai')}}).catch(()=>{});
+  claude.use('tts').then(t=>{if(t){TTS=t;document.body.classList.add('has-tts')}}).catch(()=>{});
+  claude.use('dictation').then(d=>{if(d)wireDict(d)}).catch(()=>{});
+  Promise.all([claude.use('user'),claude.use('db')]).then(async([u,d])=>{
+    if(!u||!d)return;const id=await u.id();if(!id)return;
+    DB=d;BASE='data/users/'+id;let migrated=false;
+    d.collection(BASE).onSnapshot(snap=>{
+      if(!snap.docs.length){if(snap.metadata?.fromCache)return;if(!migrated){migrated=true;if(S.profile)writeDoc('profile',S.profile);Object.keys(S.days).forEach(k=>writeDoc('day-'+k,S.days[k]));Object.keys(S.rdv).forEach(k=>writeDoc('rdv-'+k,S.rdv[k]))}return}
+      const n={profile:null,days:{},rdv:{}};
+      snap.docs.forEach(x=>{const k=x.id,v=JSON.parse(JSON.stringify(x.data()||{}));if(k==='profile')n.profile=v;else if(k.startsWith('day-'))n.days[k.slice(4)]=v;else if(k.startsWith('rdv-'))n.rdv[k.slice(4)]=v});
+      const hadProfile=!!S.profile;
+      if(!n.profile&&S.profile)writeDoc('profile',S.profile);else S.profile=n.profile;
+      S.days={...S.days,...n.days};S.rdv=n.rdv;cacheLocal();
+      const focused=document.activeElement&&main.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if(!hadProfile&&S.profile)route();
+      else if(['accueil','suivi','agenda'].includes(VIEW)&&!focused)render();
+    },e=>console.warn(e));
+  }).catch(e=>console.warn(e));
+}
+route();
+}
+</script>
+</body>
+</html>
