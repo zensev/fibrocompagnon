@@ -2,7 +2,9 @@
 
 Compagnon de suivi quotidien pour les personnes vivant avec une fibromyalgie.
 
-- Bilan du jour en dialogue, une question à la fois, avec réponse à voix haute
+- Bilan du jour en dialogue, une question à la fois, avec réponse à voix haute (douleur, fatigue, sommeil, humeur, anxiété…)
+- Météo du jour (Open-Meteo) : humidité, pluie et froid, reliés aux douleurs dans le suivi
+- Réveil en douceur : mode table de chevet et rappel à ajouter à l'agenda du téléphone
 - Carte corporelle de la douleur et note de douleur rapide
 - Séances de mobilisation douce et relaxations guidées, lues à voix haute
 - Routines du matin et du coucher, repas, agenda de soins

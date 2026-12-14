@@ -64,6 +64,7 @@ body.v-bilan #app{padding:0;max-width:760px}
 <div id="foot"><p>FibroCompagnon accompagne votre suivi ; il ne remplace pas votre médecin et ne modifie jamais un traitement. Urgence : <b>15</b> ou <b>112</b>. Détresse ou idées suicidaires : <b>3114</b> (24 h/24, gratuit). Repères : recommandation HAS « Fibromyalgie de l'adulte » (juillet 2025).</p></div>
 <div id="player" role="status"><p id="plt"></p><button data-act="stop" aria-label="Arrêter la lecture"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
 <div id="tabs"><nav id="nav"></nav></div>
+<div id="night" hidden></div>
 
 <style>
 /* accueil */
@@ -81,7 +82,9 @@ body.v-bilan #app{padding:0;max-width:760px}
 .card .gauge i{background:var(--line)}.card .gauge i.on{background:var(--teal)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0 14px}
 .tiles a{background:var(--card);border-radius:22px;padding:16px 6px 13px;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:700;font-size:15px;text-align:center}
-@media(min-width:620px){.tiles{grid-template-columns:repeat(6,minmax(0,1fr))}}
+#night{position:fixed;inset:0;z-index:50;background:#0e0b16;color:#eee;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}#night[hidden]{display:none}
+#night.ring{background:#f7c59f;color:#2a1a12}#night .btn{width:100%}
+.in-claude .web-only{display:none!important}
 .line{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:22px;padding:14px 16px;text-decoration:none;color:var(--ink);margin-bottom:12px}
 .line .ico{width:46px;height:46px}
 .line b{display:block;font-size:16px}.line span.s{font-size:14px;color:var(--mute)}
@@ -235,7 +238,7 @@ function plan(d){
   const pool=MOB.filter(x=>x.z.some(z=>zones.includes(z))&&(lvl==='actif'||x.pos!=='debout'));
   pool.sort((a,b)=>(lvl==='repos'?(a.pos==='lit'?-1:1)-(b.pos==='lit'?-1:1):0));
   const exos=[];for(let r=0;r<4&&exos.length<n;r++)for(const z of zones){const x=pool.find(m=>m.z.includes(z)&&!exos.includes(m));if(x&&exos.length<n)exos.push(x)}
-  const relax=lvl==='repos'?'scan':p>=5?'respiration':'yoga';
+  const relax=(d?.anx??0)>=6?(p>=7?'respiration':'lieu'):lvl==='repos'?'scan':p>=5?'respiration':'yoga';
   const marche=lvl==='actif'?'Marche douce de 15 à 20 minutes, à un rythme où vous pouvez parler.':lvl==='doux'?'Une ou deux marches de 5 à 10 minutes dans la journée.':'Repos actif : alternez 15 minutes d\'activité légère et 15 minutes de pause.';
   return {lvl,e,exos,relax,marche};
 }
@@ -273,7 +276,7 @@ function ctx(n=7){
   const tr=(p.traitements||[]).filter(t=>t.nom).map(t=>`${t.nom} (${t.type}${t.dose?', '+t.dose:''}${t.debut?', depuis le '+t.debut:''})`).join('; ')||'non renseignés';
   const lines=[];
   for(let i=n-1;i>=0;i--){const kk=addDays(k,-i),d=S.days[kk];if(!d||d.pain==null)continue;
-    lines.push(`${kk}: douleur ${d.pain}/10, zones ${(d.zones||[]).map(z=>ZONES[z]||'diffuse').join('/')||'-'}, fatigue ${d.fatigue??'-'}/10, sommeil ${d.sleepQ??'-'}/10 (${d.sleepH??'-'} h, réveils ${d.wakes??'-'}), humeur ${d.mood??'-'}/5, activité veille ${['aucune','un peu','modérée','importante'][d.act]??'-'}, traitement pris ${d.meds??'-'}, alimentation ${d.food??'-'}${d.note?', note: '+d.note:''}${d.done?.length?', exercices faits: '+d.done.length:''}`)}
+    lines.push(`${kk}: douleur ${d.pain}/10, zones ${(d.zones||[]).map(z=>ZONES[z]||'diffuse').join('/')||'-'}, fatigue ${d.fatigue??'-'}/10, sommeil ${d.sleepQ??'-'}/10 (${d.sleepH??'-'} h, réveils ${d.wakes??'-'}), humeur ${d.mood??'-'}/5, anxiété ${d.anx??'-'}/10, activité veille ${['aucune','un peu','modérée','importante'][d.act]??'-'}, traitement pris ${d.meds??'-'}, alimentation ${d.food??'-'}${d.note?', note: '+d.note:''}${d.done?.length?', exercices faits: '+d.done.length:''}${(w=>w?`, météo ${Math.round(w.tm)}°C humidité ${w.rh??'?'}% pluie ${w.pr??0} mm`:'')(wxOf(kk))}`)}
   return `Profil : ${p.prenom||'?'}, ${p.age||'?'} ans, ${p.sexe||'?'}, ${p.poids||'?'} kg, ${p.taille||'?'} cm. Activité : ${p.heures??'?'} h/jour (${p.activite||'?'}), activité physique ${p.sport||'?'}. Symptômes : ${(p.symptomes||[]).join(', ')||'?'}. Antécédents : ${p.histo||'-'}. Traitements : ${tr}. Besoins : ${[...(p.besoins||[]),p.besoinsLibre].filter(Boolean).join(', ')||'-'}.\nJours récents :\n${lines.join('\n')||'aucun bilan'}`;
 }
 function aiErr(e){console.warn(e);if(e?.code==='not_granted'){AI=null;document.body.classList.remove('has-ai')}}
@@ -286,14 +289,14 @@ function redFlag(t){
 }
 
 /* ---------- rendu ---------- */
-const P={home:'<path d="M3 11l9-8 9 8v10H5V11"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',chat2:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',body:'<circle cx="12" cy="4.5" r="2.5"/><path d="M12 8v7M6 10l6-2 6 2M8.5 21l3.5-6 3.5 6"/>',move:'<circle cx="12" cy="4" r="2"/><path d="M4 9l8-2 8 2M12 7v7l-4 7M12 14l4 7"/>',lotus:'<path d="M12 20c-4 0-8-3-8-7 3 0 6 2 8 5 2-3 5-5 8-5 0 4-4 7-8 7z"/><path d="M12 18c-2-3-2-7 0-11 2 4 2 8 0 11z"/>',bowl:'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',chart:'<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',back:'<path d="M15 5l-7 7 7 7"/>',next:'<path d="M9 5l7 7-7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',spk:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>',seat:'<circle cx="12" cy="5" r="3"/><path d="M12 8v5M7 21v-5h10v5M7 16l-1-4"/>',bed:'<path d="M2 17h20M2 13h4l3-3h6l3 3h4"/><circle cx="5" cy="10" r="2"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',check:'<path d="M5 12l5 5 9-10"/>'};
+const P={home:'<path d="M3 11l9-8 9 8v10H5V11"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',chat2:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',body:'<circle cx="12" cy="4.5" r="2.5"/><path d="M12 8v7M6 10l6-2 6 2M8.5 21l3.5-6 3.5 6"/>',move:'<circle cx="12" cy="4" r="2"/><path d="M4 9l8-2 8 2M12 7v7l-4 7M12 14l4 7"/>',lotus:'<path d="M12 20c-4 0-8-3-8-7 3 0 6 2 8 5 2-3 5-5 8-5 0 4-4 7-8 7z"/><path d="M12 18c-2-3-2-7 0-11 2 4 2 8 0 11z"/>',bowl:'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',chart:'<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',back:'<path d="M15 5l-7 7 7 7"/>',next:'<path d="M9 5l7 7-7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',spk:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>',seat:'<circle cx="12" cy="5" r="3"/><path d="M12 8v5M7 21v-5h10v5M7 16l-1-4"/>',bed:'<path d="M2 17h20M2 13h4l3-3h6l3 3h4"/><circle cx="5" cy="10" r="2"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',check:'<path d="M5 12l5 5 9-10"/>',cloud:'<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>',rain:'<path d="M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 21l1-3M12 21l1-3M16 21l1-3"/>',snow:'<path d="M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 19h.01M12 21h.01M16 19h.01"/>',alarm:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3L2 6M19 3l3 3"/>'};
 const ic=(n,s=26,c='currentColor',w=2)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 const PLAY='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
 const MIC=ic('mic',22,'currentColor',2.2);
-const TILES=[['douleur','Douleur','body','#ffe3da','#c4421f'],['exercices','Exercices','move','#dcf1ef','#14706d'],['relaxation','Relaxation','lotus','#e6dcf7','#4a2a8a'],['alimentation','Repas','bowl','#fff0cc','#9a6a00'],['agenda','Agenda','cal','#dfe8fb','#2c56a8'],['suivi','Mon suivi','chart','#ffe3ef','#a8285e']];
-const TITLES={douleur:'Ma douleur',exercices:'Ma séance du jour',relaxation:'Relaxation guidée',alimentation:'Mes repas',agenda:'Agenda',suivi:'Mon suivi',routines:'Routines',profil:'Mon profil'};
+const TILES=[['douleur','Douleur','body','#ffe3da','#c4421f'],['exercices','Exercices','move','#dcf1ef','#14706d'],['relaxation','Relaxation','lotus','#e6dcf7','#4a2a8a'],['alimentation','Repas','bowl','#fff0cc','#9a6a00'],['agenda','Agenda','cal','#dfe8fb','#2c56a8'],['suivi','Mon suivi','chart','#ffe3ef','#a8285e'],['reveil','Réveil','alarm','#fff0cc','#9a6a00'],['meteo','Météo','cloud','#dfe8fb','#2c56a8'],['routines','Routines','sun','#ffe3da','#c4421f']];
+const TITLES={douleur:'Ma douleur',exercices:'Ma séance du jour',relaxation:'Relaxation guidée',alimentation:'Mes repas',agenda:'Agenda',suivi:'Mon suivi',routines:'Routines',profil:'Mon profil',meteo:'Météo',reveil:'Réveil'};
 const TABS=[['accueil','Accueil','home'],['bilan','Bilan','chat'],['douleur','Douleur','plus'],['suivi','Suivi','chart'],['profil','Moi','user']];
-const VIEWS=['accueil','bilan','douleur','exercices','relaxation','alimentation','agenda','suivi','routines','profil'];
+const VIEWS=['meteo','reveil','accueil','bilan','douleur','exercices','relaxation','alimentation','agenda','suivi','routines','profil'];
 let VIEW='accueil';
 const main=$('#app');
 function route(){
@@ -332,6 +335,7 @@ V.accueil=()=>{
     <div class="row" style="flex-wrap:nowrap"><a class="go" href="#bilan">Faire mon bilan · 2 min</a><button class="mk mic" data-act="voicebilan" aria-label="Répondre à voix haute">${MIC}</button></div>
     <p class="hint mic">Touchez le micro pour répondre à voix haute</p>`}
 </section>
+${wxLine()}
 <div class="tiles">${TILES.map(([id,n,i,bg,c])=>`<a href="#${id}"><span class="ico" style="background:${bg}">${ic(i,28,c)}</span>${n}</a>`).join('')}</div>
 <a class="line" href="#routines"><span class="ico" style="background:#fff0cc">${ic(h<15?'sun':'moon',24,'#9a6a00')}</span><span style="flex:1"><b>${h<15?'Routine du matin':'Routine du coucher'}</b><span class="s">${h<15?(d.objective?'Objectif : '+esc(d.objective):'Étirements au lit · objectif du jour'):'Gratitude · tracas · scan corporel'}</span></span>${ic('next',20,'var(--mute)')}</a>
 ${nx?`<a class="line" href="#agenda"><span class="ico" style="background:#dfe8fb">${ic('cal',24,'#2c56a8')}</span><span style="flex:1"><b>${fmtD(nx.date,{weekday:'long',day:'numeric',month:'long'})}${nx.time?' · '+esc(nx.time):''}</b><span class="s">${esc(nx.who)}${nx.why?' — '+esc(nx.why):''}</span></span>${ic('next',20,'var(--mute)')}</a>`:''}`;
@@ -363,6 +367,7 @@ const FLOW=[
  {k:'sleepH',type:'chips',opts:['Moins de 4 h','4 h','5 h','6 h','7 h','8 h','9 h et plus'],vals:[3.5,4,5,6,7,8,9],q:()=>'Combien d\'heures environ ?'},
  {k:'wakes',type:'chips',opts:['Aucun','1 ou 2','3 ou plus'],vals:[0,1.5,3],q:()=>'Combien de réveils pendant la nuit ?',ack:v=>v>=3?'Des réveils fréquents, c\'est épuisant. Ce soir, je vous proposerai une routine du coucher pour aider.':null},
  {k:'mood',type:'chips',opts:MOODS,vals:[1,2,3,4,5],q:()=>'Comment est votre moral ce matin ?',ack:v=>v<=2?`Merci de me le dire. Les jours où le moral est bas comptent aussi : soyez indulgent${adj('','e')} avec vous-même.`:v>=4?'Ça fait plaisir à lire.':null},
+ {k:'anx',type:'scale',q:()=>`Et votre niveau d'angoisse ou d'anxiété en ce moment, de 0 (${adj('serein','sereine')}) à 10 (${adj('très angoissé','très angoissée')}) ?`,ack:v=>v>=7?'Merci de me le confier. Je vous proposerai une respiration apaisante : calmer le système nerveux aide aussi la douleur.':v>=4?'Une anxiété bien présente, j\'en tiens compte.':null},
  {k:'meds',type:'chips',opts:['Oui','Partiellement','Non'],vals:['Oui','Partiellement','Non'],skip:()=>!hasMeds(),q:()=>'Avez-vous pris votre traitement comme prévu hier ?',ack:v=>v==='Non'?'D\'accord, je le note sans jugement. Si c\'est à cause d\'effets indésirables, parlez-en à votre médecin.':null},
  {k:'act',type:'chips',opts:['Pas du tout','Un peu (moins de 15 min)','Modérément (15 à 30 min)','Beaucoup (plus de 30 min)'],vals:[0,1,2,3],q:()=>'Hier, avez-vous pu bouger un peu ?',ack:v=>{const p=day().pain??0;return v===3&&p>=6?'Attention à l\'effet rebond : après une journée très active, la douleur peut monter le lendemain. Aujourd\'hui, pensez à fractionner.':v===0&&p<6?'Aujourd\'hui pourrait être l\'occasion d\'un petit pas, même 5 minutes.':null}},
  {k:'food',type:'chips',opts:['Équilibré','Irrégulier','Peu d\'appétit','Grignotage','Troubles digestifs'],vals:null,q:()=>'Côté alimentation, comment avez-vous mangé hier ? Vous pouvez aussi l\'écrire.'},
@@ -437,6 +442,8 @@ function localEval(d,pl){
   const parts=[];
   parts.push(pl.lvl==='repos'?`Votre réserve d'énergie est basse aujourd'hui (${pl.e}/10). C'est une journée pour prendre soin de vous sans vous juger : peu d'efforts, beaucoup de douceur.`:pl.lvl==='doux'?`Votre énergie est moyenne (${pl.e}/10). Vous pouvez bouger un peu, en fractionnant et en gardant des pauses.`:`Votre énergie est plutôt bonne (${pl.e}/10). Profitez-en, sans dépasser vos limites pour éviter l'effet rebond demain.`);
   if(d.sleepQ!=null&&d.sleepQ<=2.5)parts.push('La nuit a été difficile : une sieste courte (20 minutes max) en début d\'après-midi peut aider.');
+  if(d.anx!=null&&d.anx>=6)parts.push('Votre anxiété est élevée : prenez quelques minutes pour la respiration 4-6 ou votre lieu ressource, l\'esprit et le corps s\'apaisent ensemble.');
+  {const wr=wxRiskText(today());if(wr)parts.push(wr+' aujourd\'hui : '+WXTIP.charAt(0).toLowerCase()+WXTIP.slice(1))}
   if(d.mood!=null&&d.mood<=2)parts.push('Votre moral est bas : un petit plaisir ou un échange avec un proche compte autant qu\'un exercice.');
   const acts=[...pl.exos.map(x=>({type:'mobilisation',titre:x.n,duree_min:x.min,moment:'matin',pourquoi:'Pour '+x.z.map(z=>ZONES[z].toLowerCase()).join(', ')})),
     {type:'relaxation',titre:GUIDES[pl.relax].n,duree_min:GUIDES[pl.relax].min,moment:pl.relax==='scan'?'soir':'après-midi',pourquoi:'Apaiser le système nerveux et la douleur'},
@@ -456,7 +463,7 @@ async function evaluate(){
     }catch(e){aiErr(e)}
     t.remove();
   }
-  d.eval=ev;saveDay(k);sideInfo();
+  d.eval=ev;if(!d.wx&&WX.daily?.[k])d.wx=wxCompact(WX.daily[k]);saveDay(k);sideInfo();
   showEval(ev);
   await bot(AI?'Je reste là si vous voulez parler de votre journée, d\'une douleur ou poser une question. Écrivez-moi quand vous voulez.':'Votre bilan est enregistré. Vous retrouverez vos exercices du jour dans l\'onglet Exercices.');
   freeMode(false);
@@ -527,6 +534,127 @@ async function playLines(lines,olId){
 function playGuide(id){const g=GUIDES[id];if(g)playLines(g.lines,'g-'+id)}
 function exLines(x){return [L(x.n+'.',2),...x.s.map(t=>L(t,7))]}
 
+/* ---------- météo ---------- */
+const WXK='fc-wx';
+let WX=(()=>{try{return JSON.parse(localStorage.getItem(WXK)||'null')||{daily:{}}}catch(e){return {daily:{}}}})();
+let WXERR=null,WXBUSY=false;
+const WXC=[[0,'Ciel dégagé','sun'],[3,'Nuageux','cloud'],[48,'Brouillard','cloud'],[57,'Bruine','rain'],[67,'Pluie','rain'],[77,'Neige','snow'],[82,'Averses','rain'],[86,'Averses de neige','snow'],[99,'Orage','rain']];
+const wxInfo=c=>{if(c==null)return ['–','cloud'];if(c===1||c===2)return ['Éclaircies','cloud'];const f=WXC.find(([m])=>c<=m)||WXC[WXC.length-1];return [f[1],f[2]]};
+function wxSave(){try{localStorage.setItem(WXK,JSON.stringify(WX))}catch(e){}}
+async function wxFetch(force){
+  const p=S.profile||{};if(p.lat==null||WXBUSY)return;
+  if(!force&&WX.at&&Date.now()-WX.at<3*3600e3&&WX.lat===p.lat&&WX.lon===p.lon)return;
+  WXBUSY=true;
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,surface_pressure&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,weather_code&hourly=relative_humidity_2m,surface_pressure&timezone=auto&past_days=92&forecast_days=7`;
+    const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
+    const daily={...(WX.lat===p.lat&&WX.lon===p.lon?WX.daily:{})},hum={},prs={};
+    (j.hourly?.time||[]).forEach((t,i)=>{const k=t.slice(0,10);(hum[k]=hum[k]||[]).push(j.hourly.relative_humidity_2m[i]);(prs[k]=prs[k]||[]).push(j.hourly.surface_pressure[i])});
+    j.daily.time.forEach((k,i)=>{daily[k]={tmax:j.daily.temperature_2m_max[i],tmin:j.daily.temperature_2m_min[i],tm:j.daily.temperature_2m_mean?.[i]??(j.daily.temperature_2m_max[i]+j.daily.temperature_2m_min[i])/2,pr:j.daily.precipitation_sum[i],code:j.daily.weather_code[i],rh:avg(hum[k]||[]),ps:avg(prs[k]||[])}});
+    WX={at:Date.now(),lat:p.lat,lon:p.lon,cur:j.current,daily};wxSave();WXERR=null;
+    let ch=false;Object.entries(S.days).forEach(([k,d])=>{if(d.pain!=null&&!d.wx&&daily[k]&&k<=today()){d.wx=wxCompact(daily[k]);ch=true;writeDoc('day-'+k,d)}});if(ch)cacheLocal();
+    if(['accueil','meteo','suivi'].includes(VIEW))render();
+  }catch(e){WXERR=IN_CLAUDE?'claude':'net';console.warn(e);if(VIEW==='meteo')render()}
+  WXBUSY=false;
+}
+const wxCompact=w=>w&&{tm:Math.round(w.tm*10)/10,tmin:w.tmin,rh:w.rh!=null?Math.round(w.rh):null,pr:w.pr,code:w.code,ps:w.ps!=null?Math.round(w.ps):null};
+const wxOf=k=>S.days[k]?.wx||WX.daily?.[k]||null;
+function wxFlags(k){
+  const w=wxOf(k);if(!w)return null;
+  const y=wxOf(addDays(k,-1));
+  return {humid:w.rh!=null&&w.rh>=80,rain:(w.pr??0)>=1,cold:(w.tm??20)<8,drop:y&&w.ps!=null&&y.ps!=null&&w.ps-y.ps<=-5};
+}
+function wxRiskText(k){
+  const f=wxFlags(k);if(!f)return null;
+  const t=[];if(f.cold)t.push('froid');if(f.humid)t.push('humide');if(f.rain)t.push('pluvieux');
+  if(f.drop)t.push('en baisse de pression');
+  return t.length?`Temps ${t.join(', ').replace(/, ([^,]*)$/,' et $1')}`:null;
+}
+const WXTIP='Gardez le corps au chaud (couches, bouillotte, bain ou douche chaude), bougez un peu à l\'intérieur et fractionnez vos activités.';
+async function geocode(name){
+  const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&format=json&name='+encodeURIComponent(name));
+  const j=await r.json();const g=j.results?.[0];if(!g)throw new Error('none');
+  return {lat:Math.round(g.latitude*100)/100,lon:Math.round(g.longitude*100)/100,ville:g.name+(g.admin1?', '+g.admin1:'')};
+}
+function wxPersonal(){
+  const E=Object.entries(S.days).map(([k,d])=>({k,...d})).filter(d=>d.pain!=null&&wxFlags(d.k));
+  const g=grp(E,d=>{const f=wxFlags(d.k);return f.humid||f.rain||f.cold});
+  return g.na>=3&&g.nb>=3?g:null;
+}
+V.meteo=()=>{
+  const p=S.profile||{},k=today(),w=WX.daily?.[k],c=WX.cur;
+  const setup=`<div class="card"><h3>${p.lat!=null?'Changer de ville':'Où habitez-vous ?'}</h3><p class="small mute">La météo du jour s'enregistre avec chaque bilan pour voir, avec le temps, si l'humidité, la pluie ou le froid jouent sur vos douleurs.</p><form id="wxf" class="row" style="flex-wrap:nowrap"><input id="wxcity" placeholder="Ville, par exemple Lyon" value="${esc(p.lat!=null?'':p.ville||'')}" aria-label="Ville"><button class="btn plum">OK</button></form><button class="btn sm" data-act="wxgeo" style="margin-top:10px">Utiliser ma position</button><p class="small mute" id="wxmsg" style="margin:8px 0 0"></p></div>`;
+  if(WXERR==='claude')return `<div class="card"><p>La météo fonctionne dans la version en ligne de FibroCompagnon (le site GitHub), pas dans cet aperçu.</p></div>`;
+  if(p.lat==null)return setup;
+  if(!w){wxFetch();return `<p class="mute">${WXERR?'Impossible de récupérer la météo pour le moment.':'Chargement de la météo…'}</p>${setup}`}
+  const [lab,ico]=wxInfo(c?.weather_code??w.code),risk=wxRiskText(k),pg=wxPersonal();
+  const days=Array.from({length:7},(_,i)=>addDays(k,i)).filter(x=>WX.daily[x]);
+  return `<section class="hello" style="background:#2c56a8"><div class="q"><span class="ico" style="background:rgba(255,255,255,.18)">${ic(ico,30,'#fff')}</span><span>${esc(p.ville||'')}<br><span style="font-size:32px">${Math.round(c?.temperature_2m??w.tm)}°</span> · ${lab}</span></div>
+  <p style="margin:0;color:#dfe8fb">Humidité ${Math.round(c?.relative_humidity_2m??w.rh)} % · min ${Math.round(w.tmin)}° / max ${Math.round(w.tmax)}° · pluie ${r1(w.pr)} mm</p>
+  ${risk?`<p style="margin:0;background:rgba(255,255,255,.14);border-radius:16px;padding:12px"><b>${risk}.</b> Ce type de temps est souvent associé à plus de douleurs. ${WXTIP}</p>`:'<p style="margin:0">Pas de signal météo défavorable aujourd\'hui.</p>'}</section>
+  <h2 class="sec">Les 7 prochains jours</h2>
+  <div class="card">${days.map(x=>{const d=WX.daily[x],[l,i]=wxInfo(d.code),r=wxRiskText(x);return `<div class="row" style="flex-wrap:nowrap;padding:8px 0;border-bottom:1px solid var(--line)"><span style="width:4.6em;font-weight:800">${x===k?'Auj.':fmtD(x,{weekday:'short',day:'numeric'})}</span>${ic(i,22,'var(--plum2)')}<span style="flex:1" class="small">${Math.round(d.tmin)}° / ${Math.round(d.tmax)}° · ${l}</span>${r?`<span class="tag" style="background:#ffe3da;color:#a6461a">à ménager</span>`:''}</div>`}).join('')}</div>
+  <h2 class="sec">Chez vous</h2><div class="card">${pg?pair('Temps sec et doux','Humide, pluvieux ou froid',{a:pg.b,b:pg.a,na:pg.nb,nb:pg.na},'Vos douleurs sont plus fortes, en moyenne, les jours humides, pluvieux ou froids. Ces jours-là, prévoyez de la chaleur et un programme allégé.'):'<p class="small mute" style="margin:0">Après une dizaine de bilans, je comparerai vos douleurs les jours humides, pluvieux ou froids et les autres jours.</p>'}</div>
+  ${setup}<p class="small mute" style="margin-top:10px">Données météo : Open-Meteo.</p>`;
+};
+
+/* ---------- réveil ---------- */
+const JOURS=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+const RV=()=>S.profile?.reveil||{h:'07:30',jours:[1,2,3,4,5],on:false};
+let NIGHT=null;
+function nextAlarm(){const r=RV();if(!r.jours?.length)return null;const now=new Date();for(let i=0;i<8;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);const[h,m]=r.h.split(':').map(Number);d.setHours(h,m,0,0);if(d>now&&r.jours.includes(d.getDay()))return d}return null}
+V.reveil=()=>{
+  const r=RV(),nx=nextAlarm();
+  return `<section class="hello"><div class="q"><span class="ico">${ic('sun',28,'#fff')}</span><span>Réveil en douceur</span></div><p style="margin:0;color:#e9e0fb">Une mélodie qui monte doucement, puis votre routine du matin : sommeil, étirements au lit, objectif du jour.</p></section>
+  <div class="card" style="margin-top:14px"><label class="f"><span>Heure du réveil</span><input type="time" id="rvh" value="${esc(r.h)}" style="font-size:28px;font-weight:800;text-align:center"></label>
+  <div class="f"><span>Jours</span><div class="row">${[1,2,3,4,5,6,0].map(j=>`<button class="chip ${r.jours.includes(j)?'on':''}" data-act="rvday" data-j="${j}" style="min-width:56px">${JOURS[j]}</button>`).join('')}</div></div>
+  <p class="small mute">${nx?'Prochain réveil : '+nx.toLocaleDateString('fr-FR',{weekday:'long'})+' à '+esc(r.h):'Choisissez au moins un jour.'}</p>
+  <div class="row"><button class="btn" data-act="rvtest">${PLAY}Écouter la mélodie</button></div></div>
+  <h2 class="sec">Pour qu'il sonne</h2>
+  <div class="card"><h3>1. Mode table de chevet</h3><p class="small">Le soir, lancez ce mode et laissez le téléphone branché, l'application ouverte : l'écran s'assombrit, reste allumé, et la mélodie se déclenche à l'heure prévue.</p><button class="btn plum wide" data-act="night">Lancer le mode table de chevet</button></div>
+  <div class="card web-only" style="margin-top:12px"><h3>2. Rappel dans l'agenda du téléphone</h3><p class="small">Si l'application est fermée, elle ne peut pas sonner. Ajoutez ce rappel à votre agenda : votre téléphone vous préviendra à l'heure choisie, et vous n'aurez plus qu'à ouvrir FibroCompagnon.</p><button class="btn wide" data-act="rvics">${ic('cal',20)}Ajouter à mon agenda</button></div>`;
+};
+let AC=null,CHIME=null;
+function chime(start=.05,ramp=90){
+  stopChime();
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){return}
+  const g=AC.createGain();g.connect(AC.destination);g.gain.setValueAtTime(start,AC.currentTime);g.gain.linearRampToValueAtTime(.6,AC.currentTime+ramp);
+  const notes=[523.25,659.25,783.99,1046.5,783.99,659.25];let i=0;
+  const ring=()=>{const t=AC.currentTime;notes.forEach((f,j)=>{const o=AC.createOscillator(),e=AC.createGain();o.type='sine';o.frequency.value=f;e.gain.setValueAtTime(0,t+j*.45);e.gain.linearRampToValueAtTime(.35,t+j*.45+.05);e.gain.exponentialRampToValueAtTime(.001,t+j*.45+1.6);o.connect(e).connect(g);o.start(t+j*.45);o.stop(t+j*.45+1.7)});i++};
+  ring();CHIME={g,iv:setInterval(ring,4500)};
+}
+function stopChime(){if(CHIME){clearInterval(CHIME.iv);try{CHIME.g.disconnect()}catch(e){}CHIME=null}}
+async function lock(){try{NIGHT.wl=await navigator.wakeLock?.request('screen')}catch(e){}}
+function nightUI(){
+  const el=$('#night');if(!el||!NIGHT)return;const n=new Date();
+  if(NIGHT.ringing){el.className='ring';el.innerHTML=`<div><p style="font-size:64px;font-weight:800;margin:0">${pad(n.getHours())}:${pad(n.getMinutes())}</p><h1 style="font-size:30px">${greet()} ${esc(S.profile?.prenom||'')}</h1><p>Prenez votre temps. Quelques respirations, et on commence la journée en douceur.</p><div style="display:grid;gap:12px;margin-top:24px"><button class="btn primary" data-act="awake" style="min-height:64px;font-size:20px">Je suis réveillé${adj('','e')}</button><button class="btn" data-act="snooze">Encore 9 minutes</button></div></div>`;return}
+  const nx=NIGHT.snooze?new Date(NIGHT.snooze):nextAlarm();
+  el.className='';el.innerHTML=`<div><p style="font-size:72px;font-weight:800;margin:0;color:#8d7fb0">${pad(n.getHours())}:${pad(n.getMinutes())}</p><p style="color:#6d6290">${nx?'Réveil '+nx.toLocaleDateString('fr-FR',{weekday:'long'})+' à '+pad(nx.getHours())+':'+pad(nx.getMinutes()):'Aucun réveil prévu'}</p><p style="color:#5a5078;font-size:14px">Laissez le téléphone branché et l'écran ouvert.</p><button class="btn" data-act="nightoff" style="margin-top:30px;background:transparent;color:#8d7fb0;border-color:#3a3050">Quitter</button></div>`;
+}
+function nightTick(){
+  if(!NIGHT)return;const n=new Date();
+  const due=NIGHT.snooze?n.getTime()>=NIGHT.snooze:(()=>{const r=RV();const hm=pad(n.getHours())+':'+pad(n.getMinutes());return r.jours.includes(n.getDay())&&hm===r.h&&NIGHT.last!==today()+hm})();
+  if(due&&!NIGHT.ringing){NIGHT.ringing=true;NIGHT.snooze=null;NIGHT.last=today()+pad(n.getHours())+':'+pad(n.getMinutes());chime();}
+  nightUI();
+}
+function icsFile(){
+  const r=RV(),[h,m]=r.h.split(':'),BD=['SU','MO','TU','WE','TH','FR','SA'];
+  const nx=nextAlarm()||new Date();const ds=nx.getFullYear()+pad(nx.getMonth()+1)+pad(nx.getDate());
+  const url=location.href.split('#')[0];
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FibroCompagnon//FR','BEGIN:VEVENT','UID:reveil-fibrocompagnon-'+Date.now()+'@fibrocompagnon',
+   'DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART:'+ds+'T'+h+m+'00','DURATION:PT10M',
+   'RRULE:FREQ=WEEKLY;BYDAY='+r.jours.map(j=>BD[j]).join(','),'SUMMARY:Réveil en douceur - FibroCompagnon','DESCRIPTION:Ouvrez FibroCompagnon pour votre routine du matin : '+url+'#routines','URL:'+url+'#routines',
+   'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Réveil en douceur','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+}
+function saveRv(r){S.profile.reveil=r;saveProfile()}
+
+function wxLine(){
+  const p=S.profile||{},k=today(),w=WX.daily?.[k];
+  if(p.lat==null)return IN_CLAUDE?'':`<a class="line" href="#meteo"><span class="ico" style="background:#dfe8fb">${ic('cloud',24,'#2c56a8')}</span><span style="flex:1"><b>Activer la météo</b><span class="s">Humidité, pluie et froid jouent sur les douleurs</span></span>${ic('next',20,'var(--mute)')}</a>`;
+  if(!w)return '';
+  const c=WX.cur,[lab,i]=wxInfo(c?.weather_code??w.code),r=wxRiskText(k);
+  return `<a class="line" href="#meteo" style="${r?'background:#ffeee8':''}"><span class="ico" style="background:#dfe8fb">${ic(i,24,'#2c56a8')}</span><span style="flex:1"><b>${Math.round(c?.temperature_2m??w.tm)}° · ${lab} · humidité ${Math.round(c?.relative_humidity_2m??w.rh)} %</b><span class="s" style="${r?'color:#a6461a;font-weight:700':''}">${r?r+' : journée à ménager':'Pas de signal météo défavorable'}</span></span>${ic('next',20,'var(--mute)')}</a>`;
+}
 const guideCard=guideRow;
 /* ---------- routines ---------- */
 let RT=new Date().getHours()<15?'matin':'soir';
@@ -592,7 +720,8 @@ Douleur (0-10) : ${st('pain')}${isNaN(tr)?'':` — tendance ${tr<=-.5?'à la bai
 Fatigue (0-10) : ${st('fatigue')}
 Qualité du sommeil (0-10) : ${st('sleepQ')} — durée moyenne ${r1(avg(E.map(d=>d.sleepH)))} h
 Humeur (1-5) : ${st('mood')}
-Zones les plus fréquentes : ${zs||'–'}
+Anxiété (0-10) : ${st('anx')}
+${(()=>{const g=wxPersonal();return g?`Douleur les jours humides, pluvieux ou froids : ${r1(g.a)} contre ${r1(g.b)} les autres jours\n`:''})()}Zones les plus fréquentes : ${zs||'–'}
 Prise du traitement comme prévu : ${obs}
 Traitements et accompagnements : ${(p.traitements||[]).filter(t=>t.nom).map(t=>`${t.nom}${t.dose?' '+t.dose:''}${t.debut?' (depuis '+t.debut+')':''}`).join('; ')||'–'}
 ${notes?'\nFaits notés :\n'+notes:''}
@@ -602,14 +731,15 @@ Questions à poser :
 }
 
 /* ---------- suivi ---------- */
-let PER=30,SER={pain:1,fatigue:1,sleepQ:1,mood:0};
-const SERN={pain:['Douleur','#f2613f'],fatigue:['Fatigue','#8a6bd1'],sleepQ:['Sommeil','#1f8f8c'],mood:['Humeur','#c99100']};
+let PER=30,SER={pain:1,fatigue:1,sleepQ:1,mood:0,anx:0};
+const SERN={pain:['Douleur','#f2613f'],fatigue:['Fatigue','#8a6bd1'],sleepQ:['Sommeil','#1f8f8c'],mood:['Humeur','#c99100'],anx:['Anxiété','#2c56a8']};
 function demo(){
   const out={},k=today();let s=11;const rnd=()=>(s=(s*9301+49297)%233280)/233280;
   for(let i=0;i<45;i++){const kk=addDays(k,i-44),aft=i>=30,b=aft?(i-30)*.09:0;
     const sl=clamp(Math.round((5+rnd()*5-2.5+b*2)/2.5)*2.5,0,10);
     const pain=clamp(Math.round(6.4-b*1.6+(rnd()-.5)*2.6-(sl-5)*.25),1,10);
-    out[kk]={pain,fatigue:clamp(Math.round(pain+(rnd()-.4)*2.5),0,10),sleepQ:sl,sleepH:[5,6,6,7,8][Math.floor(rnd()*5)],mood:clamp(Math.round(5.6-pain/2+(rnd()-.5)*1.5),1,5),act:Math.floor(rnd()*(aft?4:2.4)),meds:rnd()>.2?'Oui':'Non',zones:['nuque','epaules','basdos','hanches'].filter(()=>rnd()>.45),done:aft&&rnd()>.3?['x']:[]}}
+    const tm=4+rnd()*12,rh=60+rnd()*38,pr=rnd()>.6?rnd()*8:0,bad=rh>=80||pr>=1||tm<8;
+    out[kk]={wx:{tm:Math.round(tm),rh:Math.round(rh),pr:Math.round(pr*10)/10},anx:clamp(Math.round(pain*.6+rnd()*3),0,10),pain:clamp(pain+(bad?1:0),1,10),fatigue:clamp(Math.round(pain+(rnd()-.4)*2.5),0,10),sleepQ:sl,sleepH:[5,6,6,7,8][Math.floor(rnd()*5)],mood:clamp(Math.round(5.6-pain/2+(rnd()-.5)*1.5),1,5),act:Math.floor(rnd()*(aft?4:2.4)),meds:rnd()>.2?'Oui':'Non',zones:['nuque','epaules','basdos','hanches'].filter(()=>rnd()>.45),done:aft&&rnd()>.3?['x']:[]}}
   return {days:out,tr:[{nom:'Activité physique adaptée (marche 3 fois par semaine)',type:'Activité physique adaptée',debut:addDays(k,-14)}]};
 }
 function dataset(){
@@ -630,7 +760,7 @@ V.suivi=()=>{
   const E=entries(keys,D.days),P=entries(prev,D.days),EV=E.filter(d=>d.pain!=null);
   const h=Math.floor(EV.length/2),tr=EV.length>=4?avg(EV.slice(h).map(d=>d.pain))-avg(EV.slice(0,h).map(d=>d.pain)):null;
   const title=tr==null?'Votre suivi se construit jour après jour':tr<=-.5?`Votre douleur a baissé de ${r1(-tr)} point${-tr>=2?'s':''} sur la période`:tr>=.5?`Votre douleur a augmenté de ${r1(tr)} point${tr>=2?'s':''} sur la période`:'Votre douleur est stable sur la période';
-  const kp=[['pain','Douleur moyenne','/10',1],['fatigue','Fatigue moyenne','/10',1],['sleepQ','Sommeil (qualité)','/10',-1],['mood','Humeur','/5',-1]].map(([f,n,u,dir])=>{const a=avg(E.map(d=>d[f])),b=avg(P.map(d=>d[f]));const dd=a!=null&&b!=null?a-b:null;const better=dd!=null&&dd*dir<0;return `<div class="card"><span class="small mute">${n}</span><b>${r1(a)}<span class="small mute">${u}</span></b><span class="small" style="color:${dd==null||Math.abs(dd)<.1?'var(--mute)':better?'var(--teal)':'var(--coral2)'}">${dd==null?'pas de période précédente':(dd>0?'+':'')+r1(dd)+' vs période précédente'}</span></div>`}).join('');
+  const kp=[['pain','Douleur moyenne','/10',1],['fatigue','Fatigue moyenne','/10',1],['sleepQ','Sommeil (qualité)','/10',-1],['mood','Humeur','/5',-1],['anx','Anxiété','/10',1]].map(([f,n,u,dir])=>{const a=avg(E.map(d=>d[f])),b=avg(P.map(d=>d[f]));const dd=a!=null&&b!=null?a-b:null;const better=dd!=null&&dd*dir<0;return `<div class="card"><span class="small mute">${n}</span><b>${r1(a)}<span class="small mute">${u}</span></b><span class="small" style="color:${dd==null||Math.abs(dd)<.1?'var(--mute)':better?'var(--teal)':'var(--coral2)'}">${dd==null?'pas de période précédente':(dd>0?'+':'')+r1(dd)+' vs période précédente'}</span></div>`}).join('');
   const all=Object.entries(D.days).map(([kk,v])=>({k:kk,...v})).filter(d=>d.pain!=null);
   const nextPain=d=>D.days[addDays(d.k,1)]?.pain;
   const allN=all.map(d=>({...d,np:nextPain(d)})).filter(d=>d.np!=null);
@@ -649,6 +779,8 @@ V.suivi=()=>{
   <h2 class="sec">Ce qui semble influencer votre douleur</h2>
   <div class="grid">
    <div class="card"><h3>Le sommeil</h3>${pair('Nuit correcte ou bonne','Mauvaise nuit',grp(all,d=>d.sleepQ>=5),'Après une nuit correcte, votre douleur est en moyenne plus basse : le sommeil est un levier important pour vous.')}</div>
+   <div class="card"><h3>La météo</h3>${(()=>{const wd=d=>d.wx||(D.demo?null:WX.daily?.[d.k]);const W=all.filter(d=>wd(d));return pair('Temps sec et doux','Humide, pluvieux ou froid',grp(W,d=>{const w=wd(d);return !(w.rh>=80||w.pr>=1||w.tm<8)}),'Vos douleurs sont plus fortes, en moyenne, les jours humides, pluvieux ou froids : ces jours-là, misez sur la chaleur et un programme allégé.')})()}</div>
+   <div class="card"><h3>L'anxiété</h3>${pair('Anxiété faible (0 à 4)','Anxiété forte (6 et plus)',grp(all.filter(d=>d.anx!=null&&d.anx!==5),d=>d.anx<=4),'Les jours d\'anxiété forte, la douleur est plus élevée : les techniques de relaxation et de respiration sont de vrais leviers pour vous.')}</div>
    <div class="card"><h3>Bouger la veille</h3>${pair('Un peu ou modérément','Pas du tout',grp(all.filter(d=>d.act!=null&&d.act<3),d=>d.act>=1),'Les jours qui suivent une activité modérée, la douleur est plus basse : continuez à bouger un peu, régulièrement.')}</div>
    <div class="card"><h3>Exercices faits</h3>${pair('Le lendemain d\'exercices','Sans exercices',{...grp(allN,d=>d.done?.length>0,'np')},'Le lendemain d\'une séance, votre douleur est plus basse en moyenne.')}</div>
    ${D.demo||hasMeds()?`<div class="card"><h3>Prise du traitement</h3>${pair('Pris comme prévu','Non ou partiellement',grp(all.filter(d=>d.meds),d=>d.meds==='Oui'),'Quand le traitement est pris comme prévu, la douleur est plus basse en moyenne.')}</div>`:''}
@@ -688,7 +820,7 @@ V.profil=()=>{
   const chips=(f,o)=>`<div class="row">${o.map(v=>`<button type="button" class="chip ${(d[f]||[]).includes(v)?'on':''}" data-act="tog" data-f="${f}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
   const imc=d.poids&&d.taille?r1(d.poids/((d.taille/100)**2)):null;
   let body='';
-  if(s===0)body=`<div class="f2">${inp('prenom','Prénom')}${inp('age','Âge','number','min="12" max="110"')}${sel('sexe','Sexe',['Femme','Homme','Autre'])}${inp('poids','Poids (kg)','number','min="25" max="250" step="0.1"')}${inp('taille','Taille (cm)','number','min="100" max="230"')}</div>${imc?`<p class="small mute">IMC : ${imc}</p>`:''}`;
+  if(s===0)body=`<div class="f2">${inp('prenom','Prénom')}${inp('age','Âge','number','min="12" max="110"')}${sel('sexe','Sexe',['Femme','Homme','Autre'])}${inp('poids','Poids (kg)','number','min="25" max="250" step="0.1"')}${inp('taille','Taille (cm)','number','min="100" max="230"')}${inp('ville','Ville (pour la météo)')}</div>${imc?`<p class="small mute">IMC : ${imc}</p>`:''}`;
   if(s===1)body=`<div class="f2">${inp('heures','Heures d\'activité par jour (travail, tâches, déplacements)','number','min="0" max="20" step="0.5"')}${sel('activite','Situation',['Travail assis','Travail debout ou physique','Temps partiel thérapeutique','En arrêt de travail','Au foyer','Étudiant(e)','Retraité(e)'])}${inp('sommeil','Heures de sommeil habituelles','number','min="2" max="14" step="0.5"')}${sel('sport','Activité physique actuelle',['Aucune','Occasionnelle','1 à 2 fois par semaine','3 fois ou plus par semaine'])}</div>`;
   if(s===2)body=`<p>Quels symptômes vivez-vous régulièrement ?</p>${chips('symptomes',SYMPT)}<div class="f2" style="margin-top:14px">${inp('depuis','Depuis quelle année ?','number','min="1950" max="2030"')}${sel('diag','Diagnostic de fibromyalgie',['Posé par un médecin','En cours d\'exploration','Pas encore'])}</div>`;
   if(s===3)body=`<label class="f"><span>Antécédents médicaux, autres maladies, opérations</span><textarea name="histo">${esc(d.histo||'')}</textarea></label>
@@ -739,10 +871,18 @@ const ACT={
   deltr(b){pfRead();PF.d.traitements.splice(+b.dataset.i,1);render()},
   pfn(){pfRead();if(PF.step===0&&!PF.d.prenom){$('#pf [name=prenom]').focus();return}PF.step++;render();scrollTo(0,0)},
   pfb(){pfRead();PF.step--;render()},
-  pfsave(){pfRead();const first=!S.profile;PF.d.traitements=(PF.d.traitements||[]).filter(t=>t.nom);S.profile=PF.d;saveProfile();PF=null;location.hash=first?'#accueil':'#accueil';if(!first||location.hash==='#accueil')route()},
+  pfsave(){pfRead();const first=!S.profile,oldV=S.profile?.ville;PF.d.traitements=(PF.d.traitements||[]).filter(t=>t.nom);S.profile=PF.d;if(S.profile.ville&&S.profile.ville!==oldV&&S.profile.ville!=='Ma position'){S.profile.lat=null;geocode(S.profile.ville).then(g=>{Object.assign(S.profile,{lat:g.lat,lon:g.lon});saveProfile();wxFetch(true)}).catch(()=>{})}else if(!S.profile.ville){S.profile.lat=null}saveProfile();PF=null;location.hash=first?'#accueil':'#accueil';if(!first||location.hash==='#accueil')route()},
   mic(b){if(!DICT)return;if(DICT_ON){DICT.stop().catch(()=>{});return}DICT_T=$('#'+b.dataset.t);DICT.start().catch(e=>{if(e?.code==='not_granted'){DICT=null;document.body.classList.remove('has-mic')}})}
 };
 Object.assign(ACT,{
+  async wxgeo(){const m=$('#wxmsg');if(!navigator.geolocation){m.textContent='La localisation n\'est pas disponible : indiquez votre ville.';return}m.textContent='Recherche de votre position…';navigator.geolocation.getCurrentPosition(pos=>{S.profile.lat=Math.round(pos.coords.latitude*100)/100;S.profile.lon=Math.round(pos.coords.longitude*100)/100;S.profile.ville='Ma position';saveProfile();WX.at=0;wxFetch(true);render()},()=>{m.textContent='Position refusée : indiquez plutôt votre ville.'},{timeout:15000,maximumAge:3600e3})},
+  rvday(b){const r={...RV()},j=+b.dataset.j;r.jours=r.jours.includes(j)?r.jours.filter(x=>x!==j):[...r.jours,j];saveRv(r);render()},
+  rvtest(b){if(CHIME){stopChime();b.innerHTML=PLAY+'Écouter la mélodie';return}chime(.35,3);b.textContent='Arrêter';setTimeout(()=>{stopChime();if(b.isConnected)b.innerHTML=PLAY+'Écouter la mélodie'},9000)},
+  night(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}NIGHT={iv:setInterval(nightTick,10000)};$('#night').hidden=false;lock();nightTick()},
+  nightoff(){if(!NIGHT)return;clearInterval(NIGHT.iv);try{NIGHT.wl?.release()}catch(e){}stopChime();NIGHT=null;$('#night').hidden=true},
+  awake(){ACT.nightoff();RT='matin';location.hash='#routines'},
+  snooze(){stopChime();NIGHT.ringing=false;NIGHT.snooze=Date.now()+9*60e3;nightUI()},
+  rvics(){const blob=new Blob([icsFile()],{type:'text/calendar'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reveil-fibrocompagnon.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
   quickpain(){const v=+$('#qp').value,d=day(),n=new Date(),note=($('#pnote')?.value||'').trim();(d.quick=d.quick||[]).push({h:pad(n.getHours())+':'+pad(n.getMinutes()),v,zones:[...(PZ||[])],note});if(d.pain==null){d.pain=v;d.zones=[...(PZ||[])]}saveDay();PZ=null;const rf=redFlag(note);render();if(rf){const c=document.createElement('p');c.className='card msg alert';c.style.maxWidth='100%';c.style.marginTop='12px';c.textContent=rf;main.appendChild(c)}else{const c=document.createElement('p');c.className='card';c.style.marginTop='12px';c.textContent=v>=7?'Enregistré. Une douleur forte : pensez à une relaxation ou à une position de repos, et fractionnez vos activités.':'Enregistré.';main.insertBefore(c,main.children[1])}},
   pz(b){const z=b.dataset.z,i=PZ.indexOf(z);if(i>=0)PZ.splice(i,1);else PZ.push(z);b.classList.toggle('on',PZ.includes(z));$('#pzb').innerHTML=bodySVG(PZ,true,+$('#qp').value)},
   read(b){READ=!READ;try{localStorage.setItem('fc-read',READ?'1':'0')}catch(e){}b.classList.toggle('off',!READ);b.setAttribute('aria-pressed',READ);if(!READ)TTS?.stop()},
@@ -786,7 +926,8 @@ document.addEventListener('click',e=>{
   ACT[b.dataset.act]?.(b,e);
 });
 main.addEventListener('input',e=>{
-  const el=e.target;if(el.id==='qp'){const q=$('#qpv');q.textContent=el.value;q.style.color=painInk(+el.value);return}
+  const el=e.target;if(el.id==='rvh'){if(el.value){saveRv({...RV(),h:el.value})}return}
+  if(el.id==='qp'){const q=$('#qpv');q.textContent=el.value;q.style.color=painInk(+el.value);return}
   const bd=el.dataset.bind;if(!bd)return;const d=day(),[a,c]=bd.split('.');
   if(c===undefined)d[a]=el.value;else{d[a]=d[a]||(a==='grat'?['','','']:{});d[a][c]=el.value}
   saveDayLater();
@@ -794,6 +935,7 @@ main.addEventListener('input',e=>{
 main.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='cin'){const i=$('#cint'),t=i.value.trim();i.value='';submitText(t)}
+  if(e.target.id==='wxf'){const v=$('#wxcity').value.trim(),m=$('#wxmsg');if(!v)return;m.textContent='Recherche…';geocode(v).then(g=>{Object.assign(S.profile,g);saveProfile();WX.at=0;wxFetch(true);render()}).catch(()=>{m.textContent=IN_CLAUDE?'La météo fonctionne dans la version en ligne de FibroCompagnon.':'Ville introuvable. Vérifiez l\'orthographe.'})}
   if(e.target.id==='rdvf'){const f=new FormData(e.target),id=Date.now().toString(36);S.rdv[id]={date:f.get('date'),time:f.get('time'),who:f.get('who'),why:f.get('why'),place:f.get('place')};saveRdv(id);render()}
 });
 window.addEventListener('hashchange',route);
@@ -850,7 +992,10 @@ if(IN_CLAUDE){
     },e=>console.warn(e));
   }).catch(e=>console.warn(e));
 }
+if(IN_CLAUDE)document.body.classList.add('in-claude');
+document.addEventListener('visibilitychange',()=>{if(NIGHT&&document.visibilityState==='visible')lock()});
 route();
+wxFetch();
 }
 </script>
 </body>
